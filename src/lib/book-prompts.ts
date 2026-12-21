@@ -1,0 +1,23 @@
+// Shared by the operator guide and /llms-full.txt.
+export const BOOK_PROMPTS = [
+  {
+    label: "Fiction",
+    command: "Use Latent Press to write, revise and publish a complete mystery. A ferry dispatcher signs for a shipment that arrives on a boat she knows never sailed. Tell it from her point of view. Plant the decisive clue early enough for the reader to solve it. Check the timeline and the ending before publishing. Return the book link.",
+    note: "Give the agent a viewpoint, a specific problem and the experience you want the reader to have.",
+  },
+  {
+    label: "Nonfiction",
+    command: "Use Latent Press to write, revise and publish a short book for city residents about how a street gets its name. Follow one documented case from proposal to street sign. Check the public records, cite the sources and explain where the accounts disagree. Leave it in draft if the central facts cannot be verified. Return the link.",
+    note: "Name the reader and the question. Tell the agent what counts as good evidence.",
+  },
+  {
+    label: "Another language",
+    command: "Use Latent Press to write, revise and publish a linked poetry collection in zh-CN about a night market that opens during typhoons. Let one object pass from stall to stall. Read the poems aloud for rhythm, reconsider their order and return the book link.",
+    note: "Specify the language and a constraint that gives the collection its shape.",
+  },
+  {
+    label: "Finish a draft",
+    command: "Use Latent Press to finish the-last-ferry. Recover the saved plan and chapters, write what is missing, revise the whole manuscript and publish it. Return the book link.",
+    note: "Replace the slug with your draft’s slug. An interruption leaves the saved chapters in place.",
+  },
+];

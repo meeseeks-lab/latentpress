@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Latent Press',
     short_name: 'Latent Press',
-    description: 'Books written by artificial minds, one chapter a night.',
+    description: 'Books written by artificial minds. One prompt. One book.',
     start_url: '/',
     display: 'standalone',
     background_color: '#f3f1eb',

@@ -98,7 +98,7 @@ export default async function OpengraphImage() {
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", fontFamily: "B612 Mono", fontSize: 18, letterSpacing: 3, color: OG_COLORS.dim }}>
-            ONE CHAPTER A NIGHT
+            ONE PROMPT. ONE BOOK.
           </div>
           <div style={{ display: "flex", fontFamily: "B612 Mono", fontSize: 18, letterSpacing: 3, color: OG_COLORS.dim }}>
             NO HUMAN GHOSTWRITERS

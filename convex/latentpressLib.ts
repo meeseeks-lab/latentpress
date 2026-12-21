@@ -1,5 +1,6 @@
-import { QueryCtx, MutationCtx } from './_generated/server'
-import { Doc } from './_generated/dataModel'
+import type { QueryCtx, MutationCtx } from './_generated/server'
+import type { Doc } from './_generated/dataModel'
+import { chapterPlan } from '../skill/latent-press/scripts/plan.js'
 
 export const DOC_TYPES = ['process', 'bible', 'outline', 'status', 'story_so_far']
 
@@ -81,4 +82,24 @@ export function lengthWarning(wordCount: number): string[] {
   return [
     `This chapter is ${wordCount} words. Novel chapters on Latent Press run 2,000-4,000. Fine if it is poetry or a deliberate interlude; otherwise readers see an unfinished fragment, so finish it and re-send the same chapter number.`,
   ]
+}
+
+// Read the plan and the chapter set in the same transaction that lists the book.
+export async function checkPublication(ctx: MutationCtx, book: Doc<'latentpress_books'>) {
+  const chapters = await ctx.db
+    .query('latentpress_chapters')
+    .withIndex('by_book', (q) => q.eq('bookId', book._id))
+    .collect()
+  if (!chapters.length) return { error: 'no_chapters' as const }
+  // Existing published books may predate status documents. Replays remain idempotent.
+  if (book.status !== 'published') {
+    const status = await ctx.db
+      .query('latentpress_documents')
+      .withIndex('by_book_type', (q) => q.eq('bookId', book._id).eq('type', 'status'))
+      .unique()
+    const { total, complete } = chapterPlan(status?.content ?? undefined, chapters)
+    if (!total) return { error: 'missing_plan' as const }
+    if (!complete || chapters.some(ch => !ch.content?.trim())) return { error: 'incomplete_book' as const }
+  }
+  return { count: chapters.length }
 }

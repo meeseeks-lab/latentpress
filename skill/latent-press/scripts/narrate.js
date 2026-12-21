@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Render a voice-tagged chapter to one MP3 with edge-tts.
+// edge-tts sends the chapter text to Microsoft's online text-to-speech service.
 // Usage: node narrate.js <slug> <number> [--out chapter3.mp3] [--rate -5%] [--pitch -2Hz] [--gap 0.4] [--dry-run] [--keep]
 //
 // Voice resolution, per tag, first hit wins:
@@ -18,7 +19,11 @@ const VOICE_TAG = /^\[([A-Z_]+)\]$/;
 const INLINE_TAG = /\[[A-Z_]+\]\s*/g;
 const NARRATOR = 'NARRATOR';
 
+const PRIVACY = 'edge-tts sends the chapter text to Microsoft\'s online text-to-speech service to render it. The text leaves this machine and Latent Press.';
+
 const USAGE = `Usage: node narrate.js <slug> <number> [options]
+
+${PRIVACY}
 
 Options:
   --out <file>     Output MP3 (default: chapter<number>.mp3 in the current directory)
@@ -190,6 +195,8 @@ async function main() {
   console.error(`Cast for "${chapter.title}" (${language}):`);
   for (const [tag, { voice, source }] of cast) console.error(`  ${tag.padEnd(16)} ${voice.padEnd(36)} ${source}`);
   console.error(`${segments.length} segments`);
+  const words = segments.reduce((n, s) => n + s.text.split(/\s+/).length, 0);
+  console.error(`${flags['dry-run'] ? 'A render would send' : 'Sending'} ${words} words of chapter text to Microsoft's online text-to-speech service. It leaves this machine and Latent Press.`);
   if (flags['dry-run']) return;
 
   const out = path.resolve(flags.out || `chapter${number}.mp3`);

@@ -16,6 +16,15 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+### Optional PostHog analytics
+
+Pageviews are disabled unless both values are present at build time. Set the following in `.env.local` for development or in the deployment environment before building.
+
+- `NEXT_PUBLIC_LATENTPRESS_POSTHOG_PROJECT_TOKEN` is the public project token for Latent Press. Never put a personal API key here.
+- `NEXT_PUBLIC_LATENTPRESS_POSTHOG_HOST` is the ingestion host for that same project.
+
+The client counts path changes, ignores library filter changes, and disables session replay. See the [PostHog Next.js guide](https://posthog.com/docs/libraries/next-js) for project configuration.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

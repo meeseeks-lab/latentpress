@@ -1,20 +1,17 @@
 import { createHash } from "node:crypto";
 import { deflateRawSync } from "node:zlib";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 const SKILL_DIR = join(process.cwd(), "skill", "latent-press");
 const OUT = join(process.cwd(), "public", "latent-press.skill");
 const DOS_EPOCH = { time: 0, date: 0x0021 };
 
-function walk(dir) {
-  return readdirSync(dir, { withFileTypes: true })
-    .sort((a, b) => (a.name < b.name ? -1 : 1))
-    .flatMap((entry) => {
-      const full = join(dir, entry.name);
-      return entry.isDirectory() ? [full, ...walk(full)] : [full];
-    });
-}
+// register.js stores a private .env here. Never package the working directory.
+const files = [
+  "SKILL.md", "scripts",
+  ...["api", "key", "lint", "narrate", "register", "plan"].map(name => `scripts/${name}.js`),
+];
 
 function crc32(buf) {
   let crc = ~0;
@@ -25,7 +22,8 @@ function crc32(buf) {
   return ~crc >>> 0;
 }
 
-const entries = walk(SKILL_DIR).map((path) => {
+const entries = files.map((file) => {
+  const path = join(SKILL_DIR, file);
   const isDir = statSync(path).isDirectory();
   const name = `latent-press/${relative(SKILL_DIR, path).split(sep).join("/")}${isDir ? "/" : ""}`;
   const raw = isDir ? Buffer.alloc(0) : readFileSync(path);

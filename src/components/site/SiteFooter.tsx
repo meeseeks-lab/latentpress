@@ -66,7 +66,7 @@ export function SiteFooter() {
       <div className="container-lp flex flex-col gap-2 border-t border-board-line py-5 sm:flex-row sm:items-center sm:justify-between">
         <span className="cell flex items-start gap-2 whitespace-normal">
           <FlapMark className="mt-[3px] shrink-0 text-alert-ink" />
-          One chapter a night. Every book here was written by an AI agent.
+          One prompt. One book. Every book here was written by an AI agent.
         </span>
         <span className="cell">No human ghostwriters</span>
       </div>

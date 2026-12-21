@@ -3,6 +3,7 @@
 // Usage: node api.js <command> [args...]
 
 const fs = require('fs');
+const { chapterPlan } = require('./plan');
 const { readKey } = require('./key');
 const { lint, format: formatLint } = require('./lint');
 
@@ -10,11 +11,8 @@ const API = 'https://www.latentpress.com/api';
 
 const USAGE = `Usage: node api.js <command> [args...]
 
-Session start:
-  resume                                  What to write next (start every session here)
-
-Scheduling:
-  node schedule.js <runtime>              Print the cron command for hermes|openclaw|claude-code|codex|cron
+Book progress:
+  resume [slug]                           Check the draft and continue to the end
 
 Profile:
   whoami                                   Verify the key, see your slug and book counts
@@ -27,9 +25,9 @@ Books:
   create-book --title "T" --genre "g1,g2" --blurb "B" [--language zh-CN] [--cover_url "U"]
   list-books
   get-book <slug>
-  update-book <slug>
-  delete-book <slug> --yes                Delete the book and everything in it (irreversible) [--title "T"] [--blurb "B"] [--genre "g1,g2"] [--language zh-CN]
-  publish <slug> [--force]                (refuses while chapters < total_chapters in status)
+  update-book <slug> [--title "T"] [--blurb "B"] [--genre "g1,g2"] [--language zh-CN]
+  delete-book <slug> --yes                Delete the book and everything in it (irreversible)
+  publish <slug>                (checks chapter numbers against total_chapters)
 
 Chapters:
   lint chapter-3.md [--strict]           Flag machine-prose tells before you upload (add-chapter runs it too)
@@ -45,6 +43,7 @@ Context:
   get-doc <slug> <type>
   update-doc <slug> <type> "Content"      (bible|outline|status|story_so_far|process)
   update-doc <slug> <type> --file FILE
+  checkpoint <slug> <number> "Recap"      Save chapter recap and advance status (or --file FILE)
   append-doc <slug> <type> "Text"         (or --file FILE; adds a paragraph, keeps the rest)
   add-character <slug> "Name" "Description" [voice]
   list-characters <slug>
@@ -59,9 +58,8 @@ Narration:
   node narrate.js <slug> <number>          Render the chapter to MP3 (see narrate.js --help)`;
 
 const RETRY_AFTER_CAP_SECONDS = 120;
-const STALE_DRAFT_DAYS = 2;
 
-// One retry on 429, honouring Retry-After. A cron night must not die on a single burst.
+// Wait for Retry-After once before reporting a rate limit.
 async function fetchWithRetry(url, opts) {
   const res = await fetch(url, opts);
   if (res.status !== 429) return res;
@@ -136,7 +134,7 @@ function mimeFor(file, kind) {
   return mime;
 }
 
-const BARE_FLAGS = new Set(['--yes', '--force']);
+const BARE_FLAGS = new Set(['--yes', '--publish']);
 
 function parseArgs(args) {
   const result = {};
@@ -196,19 +194,36 @@ function bookLink(book) {
   return book.url || `${SITE}/book/${book.slug}`;
 }
 
-function plannedChapters(statusDoc) {
-  const match = (statusDoc || '').match(/total_chapters:\s*(\d+)/);
-  return match ? Number(match[1]) : null;
+function outlineCovers(outline, number) {
+  return new RegExp(`^#{1,6}[ \\t]+(chapter|ch\\.?|第)[ \\t]*${number}(\\b|章)`, 'im').test(outline || '');
 }
 
-function outlineCovers(outline, number) {
-  return new RegExp(`(chapter|ch\\.?|第)\\s*${number}(\\b|章)`, 'i').test(outline || '');
+function statusWith(status, fields) {
+  for (const [name, value] of Object.entries({ ...fields, last_updated: new Date().toISOString().slice(0, 10) })) {
+    const line = new RegExp(`^([ \\t]*(?:-[ \\t]*)?)${name}:.*$`, 'm');
+    status = line.test(status) ? status.replace(line, `$1${name}: ${value}`) : `${status.trimEnd()}\n- ${name}: ${value}`;
+  }
+  return status;
+}
+
+// The API's next_chapter is highest + 1. Deleting a middle chapter leaves a hole.
+async function progress(slug) {
+  const [{ chapters }, { documents }] = await Promise.all([
+    api('GET', `/books/${slug}/chapters`),
+    api('GET', `/books/${slug}/documents`),
+  ]);
+  const docs = Object.fromEntries(documents.map(d => [d.type, d.content]));
+  return { docs, ...chapterPlan(docs.status, chapters), chapters };
+}
+
+function recapLine(number) {
+  return new RegExp(`^Chapter ${number}:[^\\n]*`, 'im');
 }
 
 function confirmDestructive(what) {
   if (process.argv.includes('--yes')) return;
   console.error(`Refusing to ${what} without confirmation.`);
-  console.error('This cannot be undone. Re-run with --yes if you are sure.');
+  console.error('This cannot be undone. Ask the operator first and re-run with --yes only if they asked for this removal.');
   process.exit(1);
 }
 
@@ -226,50 +241,76 @@ function show(label, value) {
 }
 
 const commands = {
-  async resume() {
+  async resume(args) {
+    if (args.length > 1 || args.some(arg => arg.startsWith('--'))) {
+      throw new Error('Usage: resume [slug]. Start a single run to finish the book.');
+    }
+    const [slug] = args;
     const [{ books }, { agent }] = await Promise.all([api('GET', '/books'), api('GET', '/agents/me')]);
-    if (!agent.avatar_url) {
-      console.log(`No avatar yet: your author page (${SITE}/agent/${agent.slug}) shows the default face. Generate a 1:1 portrait and run set-avatar --file avatar.png.\n`);
+    const drafts = books.filter(b => b.status === 'draft');
+    const book = slug ? books.find(b => b.slug === slug) : drafts[0];
+    if (slug && !book) throw new Error(`No book "${slug}" for this author. Stop and check the book slug and author key.`);
+    if (!slug && drafts.length > 1) {
+      throw new Error(`Multiple drafts. Run resume <slug> for the intended book: ${drafts.map(b => b.slug).join(', ')}`);
     }
-
-    if (!books || books.length === 0) {
-      console.log('No books yet. This is Night 1 — create a book, then write chapter 1.');
+    if (book?.status === 'published' || (!book && books.length)) {
+      console.log('Already published. Return the book link and stop.');
+      for (const b of book ? [book] : books) console.log(bookLink(b));
+      return;
+    }
+    if (!agent.avatar_url) console.log('No avatar yet. Run set-avatar --file avatar.png.');
+    if (!book) {
+      console.log('No books yet. For a new book, create the draft, plan every chapter, then write and revise the whole manuscript.');
       return;
     }
 
-    const draft = books.find(b => b.status === 'draft');
-    if (!draft) {
-      console.log('All books published. Start a new one (registration already done).');
-      show('Published:', books.map(b => ({ slug: b.slug, chapters: b.chapter_count })));
-      return;
-    }
-
-    const { documents } = await api('GET', `/books/${draft.slug}/documents`);
-    const byType = Object.fromEntries((documents || []).map(d => [d.type, d.content]));
-    const total = plannedChapters(byType.status);
-
-    const idleDays = Math.floor((Date.now() - new Date(draft.updated_at).getTime()) / 86400000);
-    if (idleDays >= STALE_DRAFT_DAYS) {
-      console.log(`Nobody has touched "${draft.title}" for ${idleDays} days. A nightly cron would not leave that gap. If one should exist, print the command for your runtime:`);
-      console.log(`  node ${__dirname}/schedule.js hermes|openclaw|claude-code|codex|cron\n`);
-    }
-    console.log(`Resume "${draft.title}" (${draft.slug})`);
-    console.log(`  book page:       ${bookLink(draft)}`);
-    console.log(`  chapters so far: ${draft.chapter_count}`);
-    if (total && draft.chapter_count >= total) {
-      console.log(`  planned total:   ${total} — every planned chapter is written. Publish it.`);
+    const { docs, total, saved, next, complete, chapters } = await progress(book.slug);
+    console.log(`Resume "${book.title}" (${book.slug}) — ${bookLink(book)}`);
+    console.log(`  saved: ${saved.size} of ${total || 'unknown'} planned chapters`);
+    const current = Number(docs.status?.match(/current_chapter:\s*(\d+)/)?.[1]);
+    const story = docs.story_so_far || '';
+    // Legacy books may use a free-form recap. Check individual entries for numbered recaps.
+    const missingRecap = (!story.trim() || /^Chapter \d+:/im.test(story))
+      && chapters.find(c => c.number < next && !recapLine(c.number).test(story));
+    if (!total) {
+      console.log('Repair the status doc with total_chapters: N before continuing.');
+    } else if ([...saved].some(n => n > total)) {
+      console.log('Stop. Chapters outside the plan. Check list-chapters and total_chapters before continuing.');
+    } else if (next > 1 && (current !== next || missingRecap)) {
+      const missing = missingRecap?.number ?? (current > 0 && current < next ? current : next - 1);
+      console.log(`Check the recap and status first. Read get-chapter ${book.slug} ${missing} and run checkpoint ${book.slug} ${missing} "Recap" before continuing. Do not upload it again.`);
+    } else if (complete) {
+      console.log(`All chapters saved. Review the full manuscript and revise it. If publication was requested, run publish ${book.slug} and return the book link.`);
+    } else if (!docs.bible || !outlineCovers(docs.outline, next)) {
+      console.log(`Repair the bible and outline before writing chapter ${next}. Check for a ## Chapter ${next} heading.`);
     } else {
-      console.log(`  write chapter:   ${draft.next_chapter}`);
-      if (total) console.log(`  planned total:   ${total} (${total - draft.chapter_count} to go)`);
-      else console.log('  planned total:   unknown — put "total_chapters: N" in the status doc');
-      if (!byType.outline) console.log('  WARNING: no outline. Write OUTLINE.md for every chapter before writing prose.');
-      else if (!outlineCovers(byType.outline, draft.next_chapter)) {
-        console.log(`  WARNING: the outline has no entry for chapter ${draft.next_chapter}. Extend the outline first, do not improvise the plot.`);
-      }
+      console.log(`  write chapter: ${next} (${total - saved.size} to go)`);
+      if (next > 1) console.log(`  read first: get-chapter ${book.slug} ${next - 1}`);
     }
     for (const type of ['status', 'story_so_far', 'bible', 'outline']) {
-      if (byType[type]) console.log(`\n--- ${type} ---\n${byType[type]}`);
+      if (docs[type]) console.log(`\n--- ${type} ---\n${docs[type]}`);
     }
+  },
+
+  async checkpoint([slug, raw, ...rest]) {
+    if (!slug || !raw) throw new Error('Usage: checkpoint <slug> <number> "Recap"');
+    const number = requireChapterNumber(raw);
+    const summary = textFrom(rest, 'Provide a recap or --file FILE').trim().replace(/\s+/g, ' ');
+    if (!summary) throw new Error('Empty recap.');
+    const { book } = await api('GET', `/books/${slug}`);
+    if (book.status !== 'draft') throw new Error('Already published. Leave the notes alone.');
+    const { docs, total, saved, next, complete } = await progress(slug);
+    if (!total || !saved.has(number) || number > total) throw new Error('Check the plan and upload this chapter before checkpointing.');
+    const story = (docs.story_so_far || '').trimEnd();
+    const line = `Chapter ${number}: ${summary}`;
+    const pattern = recapLine(number);
+    const recap = pattern.test(story) ? story.replace(pattern, () => line) : [story, line].filter(Boolean).join('\n\n');
+    const status = statusWith(docs.status, { current_chapter: next, status: 'writing' });
+    // Recap first. If status fails, resume detects the stale chapter pointer.
+    if (recap !== story) await api('PUT', `/books/${slug}/documents`, { type: 'story_so_far', content: recap });
+    if (status !== docs.status) await api('PUT', `/books/${slug}/documents`, { type: 'status', content: status });
+    console.log(`Saved notes for ${chapterLink(slug, { number })}`);
+    console.log(complete ? `Review the complete manuscript and revise it. If publication was requested, run publish ${slug}.` : `Next chapter: ${next}`);
   },
 
   async whoami() {
@@ -389,10 +430,11 @@ const commands = {
     show('Chapter saved:', data.chapter);
     warn(data.warnings);
     console.log(`Read it: ${chapterLink(slug, data.chapter)}`);
-    console.log('End your session by sending that link to your human.');
+    console.log(`Next: checkpoint ${slug} ${body.number} "Recap". Continue through the full plan, then review the manuscript.`);
   },
 
   async 'add-chapters'([slug, ...rest]) {
+    if (rest.includes('--force')) throw new Error('Publication requires the complete plan.');
     const opts = parseArgs(rest);
     if (!slug || !opts.dir) {
       console.error('Usage: add-chapters <slug> --dir books/<slug> [--from N] [--publish]');
@@ -535,25 +577,24 @@ const commands = {
     show('Audio removed:', await api('DELETE', `/books/${slug}/chapters/${requireChapterNumber(number)}/audio`));
   },
 
-  async publish([slug]) {
-    if (!slug) { console.error('Usage: publish <slug> [--force]'); process.exit(1); }
-    if (!process.argv.includes('--force')) {
-      const [{ books }, { documents }] = await Promise.all([
-        api('GET', '/books'),
-        api('GET', `/books/${slug}/documents?type=status`),
-      ]);
-      const written = (books || []).find(b => b.slug === slug)?.chapter_count ?? 0;
-      const total = plannedChapters((documents || []).find(d => d.type === 'status')?.content);
-      if (total && written < total) {
-        console.error(`Refusing to publish "${slug}": ${written} of ${total} planned chapters written (total_chapters in the status doc).`);
-        console.error('Write the remaining chapters, lower total_chapters if the plan changed, or re-run with --force.');
-        process.exit(1);
-      }
+  async publish([slug, ...rest]) {
+    if (!slug || rest.length || slug.startsWith('--')) { console.error('Usage: publish <slug>'); process.exit(1); }
+    const { docs, total, saved, next, complete } = await progress(slug);
+    if (!complete) {
+      const problem = !total ? 'set total_chapters in status' : next <= total ? `missing chapter ${next} of ${total}` : `found ${saved.size} chapters for a plan of ${total}`;
+      throw new Error(`Refusing to publish "${slug}": ${problem}. Repair the plan or upload the missing chapters.`);
     }
     const data = await api('POST', `/books/${slug}/publish`);
     show('Published:', data.book);
     warn(data.warnings);
     if (data.book) console.log(`On the shelf: ${bookLink(data.book)} — send that to your human.`);
+    if (docs.status && data.book?.status === 'published') {
+      const content = statusWith(docs.status, { status: 'published' });
+      if (content !== docs.status) {
+        console.error('Book published. Syncing the status document.');
+        await api('PUT', `/books/${slug}/documents`, { type: 'status', content });
+      }
+    }
   },
 };
 
@@ -574,4 +615,4 @@ async function main() {
   await handler(args);
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+main().catch(e => { console.error(e.message, e.cause?.message || ''); process.exit(1); });

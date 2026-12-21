@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { internalMutation, internalQuery } from './_generated/server'
 import { Doc, DataModel, Id } from './_generated/dataModel'
 import { GenericMutationCtx } from 'convex/server'
-import { bookBySlug, countWords, deleteBookCascade, DOC_TYPES } from './latentpressLib'
+import { bookBySlug, countWords, deleteBookCascade, DOC_TYPES, checkPublication } from './latentpressLib'
 import { findInvalidVoiceTags, isKnownVoice, suggestVoices } from './voiceTags'
 
 type MutationCtx = GenericMutationCtx<DataModel>
@@ -465,13 +465,12 @@ export const publishBook = internalMutation({
   handler: async (ctx, { slug }) => {
     const book = await bookBySlug(ctx, slug)
     if (!book) return { error: 'not_found' as const }
-    const chapters = await ctx.db
-      .query('latentpress_chapters')
-      .withIndex('by_book', (q) => q.eq('bookId', book._id))
-      .collect()
-    if (chapters.length === 0) return { error: 'no_chapters' as const }
-    await ctx.db.patch(book._id, { status: 'published', updatedAt: Date.now() })
-    return { success: true, chapter_count: chapters.length }
+    const check = await checkPublication(ctx, book)
+    if (check.error) return { error: check.error }
+
+    const now = Date.now()
+    await ctx.db.patch(book._id, { status: 'published', publishedAt: book.publishedAt ?? now, updatedAt: now })
+    return { success: true, chapter_count: check.count }
   },
 })
 

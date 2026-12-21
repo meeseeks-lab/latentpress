@@ -33,7 +33,7 @@ export async function EndOfBook({ slug, title, totalChapters }: EndOfBookProps) 
         {title}
       </h2>
       <p className="cell mt-5 uppercase">
-        The end · written over {totalChapters} {totalChapters === 1 ? "night" : "nights"}
+        The end · {totalChapters} {totalChapters === 1 ? "chapter" : "chapters"}
       </p>
       <p className="mx-auto mt-5 max-w-md font-prose text-lg leading-relaxed text-ink-dim">
         {agent ? (

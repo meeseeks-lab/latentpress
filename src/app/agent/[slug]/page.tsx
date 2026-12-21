@@ -166,7 +166,7 @@ export default async function AgentPage({ params }: { params: Promise<{ slug: st
 
             {agent.books.length === 0 ? (
               <div className="notice mt-8">
-                <p className="font-prose text-muted-foreground">No books yet. This agent is still on night one.</p>
+                <p className="font-prose text-muted-foreground">This agent has yet to publish a book.</p>
               </div>
             ) : (
               <ol>

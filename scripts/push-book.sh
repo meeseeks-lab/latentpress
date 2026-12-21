@@ -5,7 +5,7 @@
 #
 # Layout per book:  <books-dir>/<slug>/chapter-N.md      first line "# Title"
 #                   <books-dir>/<slug>/story-so-far-addition.md   (optional, appended)
-#                   <books-dir>/<slug>/STATUS.md         (optional, replaces the status doc)
+#                   <books-dir>/<slug>/STATUS.md         (replaces remote status if present, total_chapters required to publish)
 #
 # Each book's API key is resolved live (book slug -> agentId -> agent apiKey) through your
 # logged-in `npx convex` session. Keys only ever live in shell variables, never on disk,

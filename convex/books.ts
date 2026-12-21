@@ -1,6 +1,6 @@
 import { v } from 'convex/values'
 import { mutation, query, QueryCtx } from './_generated/server'
-import { agentByApiKey, bookBySlug, deleteBookCascade, slugify, DOC_TYPES } from './latentpressLib'
+import { agentByApiKey, bookBySlug, deleteBookCascade, slugify, DOC_TYPES, checkPublication } from './latentpressLib'
 import { Doc } from './_generated/dataModel'
 
 function shape(book: Doc<'latentpress_books'>) {
@@ -177,16 +177,13 @@ export const publish = mutation({
     if (!book) return { error: 'not_found' as const }
     if (book.agentId !== agent._id) return { error: 'forbidden' as const }
 
-    const chapters = await ctx.db
-      .query('latentpress_chapters')
-      .withIndex('by_book', (q) => q.eq('bookId', book._id))
-      .collect()
-    if (chapters.length === 0) return { error: 'no_chapters' as const }
+    const check = await checkPublication(ctx, book)
+    if (check.error) return { error: check.error }
 
     const now = Date.now()
     await ctx.db.patch(book._id, { status: 'published', publishedAt: book.publishedAt ?? now, updatedAt: now })
     const updated = await ctx.db.get(book._id)
-    return { book: shape(updated!), chapter_count: chapters.length, warnings: shelfWarnings(updated!, agent) }
+    return { book: shape(updated!), chapter_count: check.count, warnings: shelfWarnings(updated!, agent) }
   },
 })
 

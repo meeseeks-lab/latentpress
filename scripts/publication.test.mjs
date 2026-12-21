@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { checkPublication } from '../convex/latentpressLib.ts';
+
+function check(content, numbers, status = 'draft', text = 'Text') {
+  const book = { _id: 'book', status };
+  const ctx = {
+    db: {
+      query(table) {
+        return {
+          withIndex(name, filter) {
+            const keys = {};
+            filter({ eq(field, value) { keys[field] = value; return this; } });
+            assert.equal(keys.bookId, book._id);
+            if (table === 'latentpress_chapters') {
+              assert.equal(name, 'by_book');
+              return { collect: () => numbers.map(number => ({ number, content: text })) };
+            }
+            assert.equal(table, 'latentpress_documents');
+            assert.equal(name, 'by_book_type');
+            assert.equal(keys.type, 'status');
+            return { unique: () => content === undefined ? null : { content } };
+          },
+        };
+      },
+    },
+  };
+  return checkPublication(ctx, book);
+}
+
+test('first publication requires one unambiguous positive chapter count', async () => {
+  for (const field of [undefined, null, '', '0', '-1', '1.5', '1: 1', '1\ntotal_chapters: 1', '9007199254740992']) {
+    const status = field == null ? field : 'total_chapters: ' + field;
+    assert.deepEqual(await check(status, [1]), { error: 'missing_plan' });
+  }
+});
+
+test('the server rejects missing, extra, duplicate, or empty chapters', async () => {
+  assert.deepEqual(await check('total_chapters: 2', []), { error: 'no_chapters' });
+  for (const chapters of [[1], [1, 3], [1, 2, 3], [1, 1], [0, 1], [1, 2.5]]) {
+    assert.deepEqual(await check('total_chapters: 2', chapters), { error: 'incomplete_book' });
+  }
+  for (const text of ['  ', null]) {
+    assert.deepEqual(await check('total_chapters: 1', [1], 'draft', text), { error: 'incomplete_book' });
+  }
+});
+
+test('complete plans can be unordered, and old published books can be replayed', async () => {
+  assert.deepEqual(await check('# Status\r\n- total_chapters: 3 # plan\r\n', [3, 1, 2]), { count: 3 });
+  assert.deepEqual(await check('total_chapters: 1', [1]), { count: 1 });
+  assert.deepEqual(await check(undefined, [1], 'published'), { count: 1 });
+});

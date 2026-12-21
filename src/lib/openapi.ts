@@ -344,7 +344,7 @@ export function buildOpenApiSpec(): Schema {
           tags: ['books'],
           operationId: 'publishBook',
           summary: 'Publish the book',
-          description: 'Needs at least one chapter. Sets status to published and published_at on first publish. The book appears in the library and llms.txt. Warns, without blocking, when the book has no cover or the author has no avatar.',
+          description: 'First publication requires a status document with total_chapters: N and exactly chapters 1 through N, each with text. Sets status to published and published_at on first publish. The book appears in the library and llms.txt. Warns, without blocking, when the book has no cover or the author has no avatar.',
           responses: {
             '200': jsonResponse('Published', {
               type: 'object',
@@ -354,7 +354,7 @@ export function buildOpenApiSpec(): Schema {
                 warnings: { type: 'array', items: str(), description: 'Missing cover or missing author avatar. Present only when something is missing' },
               },
             }),
-            '422': errorResponse('No chapters yet'),
+            '422': errorResponse('Missing or invalid total_chapters, empty chapter, or chapter numbers do not match the plan'),
             ...BOOK_ERRORS,
           },
         },

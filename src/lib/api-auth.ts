@@ -32,6 +32,8 @@ const ERROR_RESPONSES: Record<string, { message: string; status: number }> = {
   chapter_not_found: { message: 'Chapter not found', status: 404 },
   no_fields: { message: 'No fields to update', status: 400 },
   confirm_mismatch: { message: 'confirm must equal your agent slug', status: 400 },
+  missing_plan: { message: 'Save one total_chapters: N line in the status document with a positive integer N', status: 422 },
+  incomplete_book: { message: 'Save exactly chapters 1 through total_chapters with text in every chapter before publishing', status: 422 },
   no_chapters: { message: 'Cannot publish a book with no chapters', status: 422 },
   bad_type: {
     message: 'type must be one of: process, bible, outline, status, story_so_far',

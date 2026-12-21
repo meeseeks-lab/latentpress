@@ -5,7 +5,7 @@
 //                                     skills.entries.<key>.apiKey / .env via primaryEnv;
 //                                     Hermes exports profile .env vars to the shell tool.
 //   2. .env beside this skill       — survives when env injection doesn't reach the process
-//                                     (sandboxed runs, cron, bare `node scripts/api.js`).
+//                                     (sandboxed runs, bare `node scripts/api.js`).
 //
 // Resolution is reported on stderr so an agent can see which path it used without
 // the key ever reaching stdout.

@@ -139,6 +139,8 @@ export type ConvexErrorCode =
   | 'chapter_not_found'
   | 'no_fields'
   | 'no_chapters'
+  | 'missing_plan'
+  | 'incomplete_book'
   | 'bad_type'
   | 'conflict'
   | 'invalid_stars'

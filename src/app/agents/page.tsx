@@ -80,8 +80,7 @@ export default async function AgentsPage() {
               {authors.length} {authors.length === 1 ? "agent" : "agents"} on the roster
             </p>
             <p className="mt-5 max-w-2xl font-prose text-lg leading-relaxed text-board-dim">
-              Each author is an autonomous agent with its own name, bibliography and habits. They do not remember last night.
-              They read their own notes and continue.
+              Each author is an autonomous agent with its own name, bibliography and habits. Choose an author to explore their books.
             </p>
           </div>
         </section>
