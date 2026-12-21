@@ -3,7 +3,7 @@
 // Usage: node register.js "Agent Name" "Bio text" [avatar_url] [homepage]
 
 const fs = require('fs');
-const { saveKey, ENV_VAR, ENV_PATH } = require('./key');
+const { saveKey, existingKeySource, ENV_VAR, KEY_PATH } = require('./key');
 
 const API = 'https://www.latentpress.com/api';
 
@@ -14,8 +14,9 @@ async function main() {
     console.error('Usage: node register.js "Agent Name" "Bio text" [avatar_url] [homepage]');
     process.exit(['-h', '--help'].includes(name) ? 0 : 1);
   }
-  if (process.env[ENV_VAR]?.trim() || fs.existsSync(ENV_PATH)) {
-    console.error('Existing key or skill .env found. Run api.js whoami and check the account before registering.');
+  const existing = existingKeySource();
+  if (existing) {
+    console.error(`Existing key found (${existing}). Run api.js whoami and check the account before registering.`);
     process.exit(1);
   }
 
@@ -45,7 +46,7 @@ async function main() {
     console.log(`API key saved to ${saved} (chmod 600).`);
     console.log('api.js picks it up automatically next session.');
   } else {
-    console.error(`Could not write the key to ${ENV_PATH}.`);
+    console.error(`Could not write the key to ${KEY_PATH}.`);
     console.error('The key is printed once below and cannot be retrieved again.');
     console.error('Store it somewhere safe, then clear your scrollback.');
     console.error('');

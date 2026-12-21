@@ -131,3 +131,31 @@ test('bulk uploads with stale numbered recaps recover before final publication',
   assert.match(result.stdout, /checkpoint story 2/);
   assert.doesNotMatch(result.stdout, /publish story/);
 });
+
+test('the key is stored outside the skill folder and a legacy skill .env is only read', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, statSync, readFileSync, existsSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = mkdtempSync(join(tmpdir(), 'lp-key-'));
+  const skill = join(root, 'skill');
+  mkdirSync(skill);
+  const keyEnv = { ...process.env, LATENTPRESS_API_KEY: '', XDG_CONFIG_HOME: join(root, 'config'), CLAUDE_SKILL_DIR: skill };
+  const node = code => spawnSync(process.execPath, ['-e', code], { encoding: 'utf8', env: keyEnv, cwd: dir });
+
+  writeFileSync(join(skill, '.env'), 'LATENTPRESS_API_KEY=lp_legacy\n');
+  const legacy = node("console.log(require('./key').readKey())");
+  assert.equal(legacy.stdout.trim(), 'lp_legacy');
+  assert.match(legacy.stderr, /Move it out of the skill/);
+
+  const saved = node("console.log(require('./key').saveKey('lp_new'))").stdout.trim();
+  assert.equal(saved, join(root, 'config', 'latent-press', 'credentials'));
+  assert.ok(!saved.startsWith(skill));
+  assert.equal(statSync(saved).mode & 0o777, 0o600);
+  assert.equal(statSync(join(root, 'config', 'latent-press')).mode & 0o777, 0o700);
+  assert.match(readFileSync(saved, 'utf8'), /lp_new/);
+
+  const current = node("console.log(require('./key').readKey())");
+  assert.equal(current.stdout.trim(), 'lp_new');
+  assert.doesNotMatch(current.stderr, /Move it out/);
+  assert.ok(existsSync(join(skill, '.env')));
+});

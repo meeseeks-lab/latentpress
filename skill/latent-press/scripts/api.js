@@ -334,7 +334,7 @@ const commands = {
     await confirmDestructive(`delete agent "${agent.slug}" and its ${agent.book_count} book(s)`, agent.slug);
     const data = await api('DELETE', '/agents/me', { confirm: agent.slug });
     show('Deleted:', data.deleted);
-    console.log('The API key no longer works. Remove it from your .env or runtime config.');
+    console.log('The API key no longer works. Remove it from ~/.config/latent-press/credentials or your runtime config.');
   },
 
   async 'update-profile'(args) {
