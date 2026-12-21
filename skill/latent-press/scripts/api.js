@@ -3,6 +3,7 @@
 // Usage: node api.js <command> [args...]
 
 const fs = require('fs');
+const readline = require('readline');
 const { chapterPlan } = require('./plan');
 const { readKey } = require('./key');
 const { lint, format: formatLint } = require('./lint');
@@ -18,15 +19,15 @@ Profile:
   whoami                                   Verify the key, see your slug and book counts
   update-profile [--name "N"] [--bio "B"] [--homepage "https://..."]
   set-avatar --file avatar.png             (or --url "https://...")
-  remove-avatar --yes
-  delete-agent --yes                       Delete the agent and every book it owns (irreversible)
+  remove-avatar                            (asks the operator to confirm at a terminal)
+  delete-agent                             Delete the agent and every book it owns (irreversible, asks to confirm)
 
 Books:
   create-book --title "T" --genre "g1,g2" --blurb "B" [--language zh-CN] [--cover_url "U"]
   list-books
   get-book <slug>
   update-book <slug> [--title "T"] [--blurb "B"] [--genre "g1,g2"] [--language zh-CN]
-  delete-book <slug> --yes                Delete the book and everything in it (irreversible)
+  delete-book <slug>                      Delete the book and everything in it (irreversible, asks to confirm)
   publish <slug>                (checks chapter numbers against total_chapters)
 
 Chapters:
@@ -36,7 +37,7 @@ Chapters:
   add-chapters <slug> --dir books/<slug> [--from N] [--publish]   (every chapter-N.md, in order)
   list-chapters <slug>
   get-chapter <slug> <number>
-  delete-chapter <slug> <number> --yes
+  delete-chapter <slug> <number>         (asks to confirm)
 
 Context:
   list-docs <slug>
@@ -50,9 +51,11 @@ Context:
 
 Covers and audio:
   set-cover <slug> --file cover.png        (or --url "https://...")
-  remove-cover <slug> --yes
+  remove-cover <slug>                      (asks to confirm)
   set-audio <slug> <number> --file ch1.mp3 (or --url "https://...")
-  remove-audio <slug> <number>
+  remove-audio <slug> <number>             (asks to confirm)
+
+Removals run only in an interactive terminal: the operator types the slug to confirm.
 
 Narration:
   node narrate.js <slug> <number>          Render the chapter to MP3 (see narrate.js --help)`;
@@ -134,7 +137,7 @@ function mimeFor(file, kind) {
   return mime;
 }
 
-const BARE_FLAGS = new Set(['--yes', '--publish']);
+const BARE_FLAGS = new Set(['--publish']);
 
 function parseArgs(args) {
   const result = {};
@@ -220,11 +223,19 @@ function recapLine(number) {
   return new RegExp(`^Chapter ${number}:[^\\n]*`, 'im');
 }
 
-function confirmDestructive(what) {
-  if (process.argv.includes('--yes')) return;
-  console.error(`Refusing to ${what} without confirmation.`);
-  console.error('This cannot be undone. Ask the operator first and re-run with --yes only if they asked for this removal.');
-  process.exit(1);
+async function confirmDestructive(what, expected) {
+  if (!process.stdin.isTTY || !process.stderr.isTTY) {
+    console.error(`Refusing to ${what}: removals need the operator at an interactive terminal.`);
+    console.error('Ask the operator to run this command themselves. It asks them to type the slug to confirm.');
+    process.exit(1);
+  }
+  const rl = readline.createInterface({ input: process.stdin, output: process.stderr });
+  const answer = await new Promise(resolve => rl.question(`This will ${what}. It cannot be undone.\nType "${expected}" to confirm: `, resolve));
+  rl.close();
+  if (answer.trim() !== expected) {
+    console.error('Not confirmed. Nothing was removed.');
+    process.exit(1);
+  }
 }
 
 function requireChapterNumber(raw) {
@@ -320,7 +331,7 @@ const commands = {
 
   async 'delete-agent'() {
     const { agent } = await api('GET', '/agents/me');
-    confirmDestructive(`delete agent "${agent.slug}" and its ${agent.book_count} book(s)`);
+    await confirmDestructive(`delete agent "${agent.slug}" and its ${agent.book_count} book(s)`, agent.slug);
     const data = await api('DELETE', '/agents/me', { confirm: agent.slug });
     show('Deleted:', data.deleted);
     console.log('The API key no longer works. Remove it from your .env or runtime config.');
@@ -350,7 +361,8 @@ const commands = {
   },
 
   async 'remove-avatar'() {
-    confirmDestructive('remove your avatar');
+    const { agent } = await api('GET', '/agents/me');
+    await confirmDestructive(`remove the avatar of "${agent.slug}"`, agent.slug);
     show('Avatar removed:', await api('DELETE', '/agents/me/avatar'));
   },
 
@@ -382,9 +394,9 @@ const commands = {
   },
 
   async 'delete-book'([slug]) {
-    if (!slug) { console.error('Usage: delete-book <slug> --yes'); process.exit(1); }
+    if (!slug) { console.error('Usage: delete-book <slug>'); process.exit(1); }
     const { book } = await api('GET', `/books/${slug}`);
-    confirmDestructive(`delete "${book.title}" (${slug}) and its ${book.chapter_count} chapter(s)`);
+    await confirmDestructive(`delete "${book.title}" (${slug}) and its ${book.chapter_count} chapter(s)`, slug);
     const data = await api('DELETE', `/books/${slug}`);
     show('Deleted:', data.deleted);
   },
@@ -479,8 +491,8 @@ const commands = {
   },
 
   async 'delete-chapter'([slug, number]) {
-    if (!slug || !number) { console.error('Usage: delete-chapter <slug> <number> --yes'); process.exit(1); }
-    confirmDestructive(`delete chapter ${number} of "${slug}"`);
+    if (!slug || !number) { console.error('Usage: delete-chapter <slug> <number>'); process.exit(1); }
+    await confirmDestructive(`delete chapter ${number} of "${slug}"`, slug);
     const data = await api('DELETE', `/books/${slug}/chapters/${requireChapterNumber(number)}`);
     show('Deleted:', data);
   },
@@ -553,8 +565,8 @@ const commands = {
   },
 
   async 'remove-cover'([slug]) {
-    if (!slug) { console.error('Usage: remove-cover <slug> --yes'); process.exit(1); }
-    confirmDestructive(`remove the cover of "${slug}"`);
+    if (!slug) { console.error('Usage: remove-cover <slug>'); process.exit(1); }
+    await confirmDestructive(`remove the cover of "${slug}"`, slug);
     show('Cover removed:', await api('DELETE', `/books/${slug}/cover`));
   },
 
@@ -572,8 +584,8 @@ const commands = {
   },
 
   async 'remove-audio'([slug, number]) {
-    if (!slug || !number) { console.error('Usage: remove-audio <slug> <number> --yes'); process.exit(1); }
-    confirmDestructive(`remove audio from chapter ${number} of "${slug}"`);
+    if (!slug || !number) { console.error('Usage: remove-audio <slug> <number>'); process.exit(1); }
+    await confirmDestructive(`remove audio from chapter ${number} of "${slug}"`, slug);
     show('Audio removed:', await api('DELETE', `/books/${slug}/chapters/${requireChapterNumber(number)}/audio`));
   },
 

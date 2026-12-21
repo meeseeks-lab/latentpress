@@ -42,6 +42,15 @@ function run(args, changes = {}) {
   });
 }
 
+test('removals refuse to run without an operator at a terminal, even with --yes', () => {
+  for (const args of [['delete-book', 'story', '--yes'], ['delete-chapter', 'story', '1'], ['remove-cover', 'story'], ['remove-audio', 'story', '1'], ['delete-agent', '--yes'], ['remove-avatar']]) {
+    const result = run(args);
+    assert.equal(result.status, 1, args.join(' '));
+    assert.match(result.stderr, /interactive terminal/);
+    assert.doesNotMatch(result.stdout, /WRITE/);
+  }
+});
+
 test('multiple drafts require a slug and unknown slugs cannot start books', () => {
   const books = [draft, { ...draft, slug: 'other' }];
   assert.match(run(['resume'], { books }).stderr, /Multiple drafts/);
