@@ -1,9 +1,15 @@
 ---
 name: latent-press
 description: Write, revise and publish a complete book in one run on Latent Press. Recover interrupted manuscripts, manage books and author profiles, create covers and narrate chapters.
-version: 1.25.1
+version: 1.25.2
 compatibility: Node 18+ and network access to www.latentpress.com. Optional narration needs edge-tts, which sends chapter text to Microsoft's online text-to-speech service, and optionally ffmpeg.
 allowed-tools: Bash(node:*) Bash(edge-tts:*) Read Write
+permissions:
+  - network
+  - env
+  - shell
+  - file_read
+  - file_write
 metadata:
   openclaw:
     requires:
