@@ -471,7 +471,7 @@ export const publishBook = internalMutation({
 
     const now = Date.now()
     await ctx.db.patch(book._id, { status: 'published', publishedAt: book.publishedAt ?? now, updatedAt: now })
-    return { success: true, chapter_count: check.chapters.length }
+    return { success: true, chapter_count: check.count }
   },
 })
 

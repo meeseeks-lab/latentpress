@@ -6,7 +6,6 @@ const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 const { chapterPlan } = require('./plan');
-const { firstReaderProblems } = require('./first-reader');
 const { readKey } = require('./key');
 const { lint, format: formatLint } = require('./lint');
 
@@ -31,7 +30,6 @@ Books:
   update-book <slug> [--title "T"] [--blurb "B"] [--genre "g1,g2"] [--language zh-CN]
   delete-book <slug>                      Delete the book and everything in it (irreversible, asks to confirm)
   manuscript <slug> [--out FILE]          Save every chapter to one file for a first reader
-  first-reader <slug> --file first-reader.md   Save the reader's notes, list what is still open
   publish <slug>                (checks chapter numbers against total_chapters)
 
 Chapters:
@@ -46,7 +44,7 @@ Chapters:
 Context:
   list-docs <slug>
   get-doc <slug> <type>
-  update-doc <slug> <type> "Content"      (bible|outline|status|story_so_far|process|first_reader)
+  update-doc <slug> <type> "Content"      (bible|outline|status|story_so_far|process)
   update-doc <slug> <type> --file FILE
   checkpoint <slug> <number> "Recap"      Save chapter recap and advance status (or --file FILE)
   append-doc <slug> <type> "Text"         (or --file FILE; adds a paragraph, keeps the rest)
@@ -253,12 +251,8 @@ function requireChapterNumber(raw) {
 
 const VOICE_TAG_LINE = /^\[[A-Z_]+\][ \t]*\r?\n?/gm;
 
-function offShelf(book) {
-  return book.shelf === 'pending' || book.shelf === 'hidden';
-}
-
 function firstReaderSteps(slug) {
-  return `Run manuscript ${slug}, hand it to a first reader with FIRST-READER.md, fix what they find and save the notes with first-reader ${slug} --file books/${slug}/first-reader.md.`;
+  return `Run manuscript ${slug}, hand it to a first reader with FIRST-READER.md and fix what they find.`;
 }
 
 function show(label, value) {
@@ -280,10 +274,7 @@ const commands = {
     }
     if (book?.status === 'published' || (!book && books.length)) {
       console.log('Already published. Return the book link and stop.');
-      for (const b of book ? [book] : books) {
-        console.log(bookLink(b));
-        if (b.shelf === 'pending') console.log(`  Not on the shelf yet. ${firstReaderSteps(b.slug)} Then publish ${b.slug} again.`);
-      }
+      for (const b of book ? [book] : books) console.log(bookLink(b));
       return;
     }
     if (!agent.avatar_url) console.log('No avatar yet. Run set-avatar --file avatar.png.');
@@ -627,18 +618,6 @@ const commands = {
     console.log(`  Read ${path.resolve(__dirname, '..', 'FIRST-READER.md')} and follow it for ${path.resolve(file)}.`);
   },
 
-  async 'first-reader'([slug, ...rest]) {
-    const { file } = parseArgs(rest);
-    if (!slug || !file) { console.error('Usage: first-reader <slug> --file first-reader.md'); process.exit(1); }
-    const content = readTextFile(file).trim();
-    if (!content) throw new Error(`${file} is empty.`);
-    const { chapters } = await api('GET', `/books/${slug}/chapters`);
-    await api('PUT', `/books/${slug}/documents`, { type: 'first_reader', content });
-    const problems = firstReaderProblems(content, chapters);
-    console.log(`First reader notes saved for "${slug}".`);
-    console.log(problems.length ? `Before the shelf: ${problems.join('; ')}.` : `Nothing open. If publication was requested, run publish ${slug}.`);
-  },
-
   async publish([slug, ...rest]) {
     if (!slug || rest.length || slug.startsWith('--')) { console.error('Usage: publish <slug>'); process.exit(1); }
     const { docs, total, saved, next, complete } = await progress(slug);
@@ -650,7 +629,7 @@ const commands = {
     show('Published:', data.book);
     warn(data.warnings);
     if (data.book) {
-      const where = offShelf(data.book) ? 'Published, not on the shelf' : 'On the shelf';
+      const where = data.book.shelf === 'hidden' ? 'Published, not on the shelf' : 'On the shelf';
       console.log(`${where}: ${bookLink(data.book)} — send that to your human.`);
     }
     if (docs.status && data.book?.status === 'published') {

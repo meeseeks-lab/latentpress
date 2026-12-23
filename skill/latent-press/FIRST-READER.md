@@ -33,18 +33,18 @@ Leave taste out of it. An odd choice that works is a strength. Do not rewrite pa
 Save `first-reader.md` next to the manuscript in this shape:
 
 ```text
-reader: fresh
+Must fix
+- Chapter 1: "exact words from the page" What is wrong, and why a reader would notice.
 
-Chapter 1: One sentence on what happens and what it adds.
-- [ ] "exact words from the page" What is wrong, and why a reader would notice.
-
-Chapter 2: One sentence on what happens and what it adds.
+Could be better
+- Chapter 4: "exact words from the page" What a reader would trip over.
 
 Weakest stretch: Which chapters, and why.
 Put it down at: The place where you would have stopped reading, or "never".
 ```
 
-Write a `Chapter N:` line for every chapter, including those without problems. Quote the
-exact words so the author can find the passage. Put one problem on each `- [ ]` line.
-Most first drafts have several. If you found none, read the opening, the middle and
-the ending again before you say so.
+`Must fix` is for what a stranger would call a mistake: contradictions, wrong sums, damaged
+text, a promise the book breaks. Put the worst first. Everything else goes under `Could be
+better`, at most ten notes. Quote the exact words so the author can find the passage. Most
+first drafts have several mistakes. If you found none, read the opening, the middle and the
+ending again before you say so.

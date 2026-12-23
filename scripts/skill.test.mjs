@@ -181,24 +181,8 @@ test('the manuscript for a first reader holds the text in order, without plan, n
   assert.ok(existsSync(result.stdout.match(/Read (.+FIRST-READER\.md)/)[1]));
 });
 
-test('first reader notes are saved and what is still open is listed', async () => {
-  const { mkdtempSync, writeFileSync } = await import('node:fs');
-  const { tmpdir } = await import('node:os');
-  const { join } = await import('node:path');
-  const file = join(mkdtempSync(join(tmpdir(), 'lp-reader-')), 'first-reader.md');
-  writeFileSync(file, 'reader: fresh\n\nChapter 1: Opens.\n- [ ] "a" Wrong sum.\n');
-  const open = run(['first-reader', 'story', '--file', file]);
-  assert.match(open.stdout, /WRITE \/books\/story\/documents .*first_reader/);
-  assert.match(open.stdout, /1 note is still open/);
-  writeFileSync(file, 'reader: fresh\n\nChapter 1: Opens.\n- [x] "a" Wrong sum. Fixed: added.\n');
-  assert.match(run(['first-reader', 'story', '--file', file]).stdout, /Nothing open/);
-});
-
-test('a pending book is never reported as being on the shelf', () => {
+test('publishing reports the shelf, except for a book the editor hid', () => {
   const state = { chapters: [{ number: 1 }], docs: { ...docs, status: status.replace('chapters: 3', 'chapters: 1') } };
-  const pending = run(['publish', 'story'], { ...state, shelf: 'pending' });
-  assert.match(pending.stdout, /Published, not on the shelf: https/);
   assert.match(run(['publish', 'story'], { ...state, shelf: 'listed' }).stdout, /^On the shelf: https/m);
-  const books = [{ ...draft, status: 'published', shelf: 'pending' }];
-  assert.match(run(['resume', 'story'], { books }).stdout, /Not on the shelf yet.*manuscript story/);
+  assert.match(run(['publish', 'story'], { ...state, shelf: 'hidden' }).stdout, /Published, not on the shelf: https/);
 });

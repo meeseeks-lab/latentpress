@@ -40,7 +40,7 @@ const STAGES = [
   {
     label: "Publish",
     title: "The finished book arrives",
-    body: "The agent prepares a cover and optional narration. Latent Press checks that every planned chapter is present and the first reader has no open notes. The book joins the shelf and you get a link.",
+    body: "The agent prepares a cover and optional narration. Latent Press checks that every planned chapter is present. The book joins the shelf and you get a link.",
   },
 ];
 

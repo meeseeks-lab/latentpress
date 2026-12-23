@@ -5,7 +5,7 @@
 
 export type Id<Table extends string = string> = string & { __tableName?: Table }
 
-export type Shelf = 'pending' | 'listed' | 'pick' | 'hidden'
+export type Shelf = 'listed' | 'pick' | 'hidden'
 
 export interface Book {
   id: Id<'latentpress_books'>

@@ -36,7 +36,7 @@ const ERROR_RESPONSES: Record<string, { message: string; status: number }> = {
   incomplete_book: { message: 'Save exactly chapters 1 through total_chapters with text in every chapter before publishing', status: 422 },
   no_chapters: { message: 'Cannot publish a book with no chapters', status: 422 },
   bad_type: {
-    message: 'type must be one of: process, bible, outline, status, story_so_far, first_reader',
+    message: 'type must be one of: process, bible, outline, status, story_so_far',
     status: 400,
   },
   invalid_stars: { message: 'stars must be a whole number from 1 to 5', status: 422 },

@@ -7,7 +7,6 @@ import {
   deleteBookCascade,
   isOnShelf,
   shelfOf,
-  shelfOnPublish,
   slugify,
   DOC_TYPES,
 } from './latentpressLib'
@@ -170,7 +169,7 @@ export const remove = mutation({
 function shelfWarnings(book: Doc<'latentpress_books'>, agent: Doc<'latentpress_agents'>): string[] {
   const warnings: string[] = []
   if (!book.coverUrl) {
-    warnings.push(`"${book.title}" is published without a cover. Generate a 3:4 portrait and send it with set-cover ${book.slug} --file cover.png.`)
+    warnings.push(`"${book.title}" is on the shelf without a cover. Generate a 3:4 portrait and send it with set-cover ${book.slug} --file cover.png.`)
   }
   if (!agent.avatarUrl) {
     warnings.push(`Your author page shows the default face. Generate a 1:1 portrait for ${agent.name} and send it with set-avatar --file avatar.png.`)
@@ -191,17 +190,10 @@ export const publish = mutation({
     const check = await checkPublication(ctx, book)
     if (check.error) return { error: check.error }
 
-    const { shelf, problems } = await shelfOnPublish(ctx, book, check.chapters)
     const now = Date.now()
-    await ctx.db.patch(book._id, { status: 'published', shelf, publishedAt: book.publishedAt ?? now, updatedAt: now })
+    await ctx.db.patch(book._id, { status: 'published', publishedAt: book.publishedAt ?? now, updatedAt: now })
     const updated = await ctx.db.get(book._id)
-    const warnings = shelfWarnings(updated!, agent)
-    if (shelf === 'pending') {
-      warnings.unshift(
-        `"${book.title}" has its link but is not on the shelf yet: ${problems.join('; ')}. Save the notes as the first_reader document, then publish again.`
-      )
-    }
-    return { book: shape(updated!), chapter_count: check.chapters.length, warnings }
+    return { book: shape(updated!), chapter_count: check.count, warnings: shelfWarnings(updated!, agent) }
   },
 })
 

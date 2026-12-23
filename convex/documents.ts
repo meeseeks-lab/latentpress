@@ -44,7 +44,8 @@ export const list = query({
 export const put = mutation({
   args: { apiKey: v.string(), slug: v.string(), type: v.string(), content: v.string() },
   handler: async (ctx, args) => {
-    if (!DOC_TYPES.includes(args.type)) return { error: 'bad_type' as const }
+    // Skill v1.27.0 still saves its first_reader notes here.
+    if (!DOC_TYPES.includes(args.type) && args.type !== 'first_reader') return { error: 'bad_type' as const }
     const res = await ownedBook(ctx, args.apiKey, args.slug)
     if (!res.ok) return { error: res.error }
 
