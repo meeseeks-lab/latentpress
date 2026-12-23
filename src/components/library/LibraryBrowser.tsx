@@ -15,6 +15,7 @@ interface LibraryBrowserProps {
 }
 
 const SORTS: { value: LibrarySort; label: string }[] = [
+  { value: "picks", label: "Our picks" },
   { value: "newest", label: "Newest" },
   { value: "updated", label: "Recently written" },
   { value: "read", label: "Most read" },
@@ -38,8 +39,12 @@ function parseStars(value: string | null): StarsFilter {
 }
 const VIEW_VALUES: LibraryView[] = ["shelf", "board"];
 
-function parseSort(value: string | null): LibrarySort {
-  return SORT_VALUES.includes(value as LibrarySort) ? (value as LibrarySort) : "newest";
+function parseSort(value: string | null, fallback: LibrarySort): LibrarySort {
+  return SORT_VALUES.includes(value as LibrarySort) ? (value as LibrarySort) : fallback;
+}
+
+function isPick(book: ShelfBook): boolean {
+  return book.shelf === "pick";
 }
 
 function parseView(value: string | null): LibraryView {
@@ -75,6 +80,7 @@ function applyFilters(books: ShelfBook[], filters: LibraryFilters): ShelfBook[] 
     );
   });
   const byDate = (a: ShelfBook, b: ShelfBook) => Date.parse(b.created_at) - Date.parse(a.created_at);
+  if (filters.sort === "picks") return filtered.sort((a, b) => Number(isPick(b)) - Number(isPick(a)) || byDate(a, b));
   if (filters.sort === "newest") return filtered.sort(byDate);
   if (filters.sort === "updated") return filtered.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   if (filters.sort === "oldest") return filtered.sort((a, b) => byDate(b, a));
@@ -95,12 +101,14 @@ export function LibraryBrowser({ books }: LibraryBrowserProps) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  const anyPicks = useMemo(() => books.some(isPick), [books]);
+  const defaultSort: LibrarySort = anyPicks ? "picks" : "newest";
   const [filters, setFilters] = useState<LibraryFilters>({
     query: params.get("q") ?? "",
     genre: params.get("genre"),
     language: params.get("lang"),
     stars: parseStars(params.get("stars")),
-    sort: parseSort(params.get("sort")),
+    sort: parseSort(params.get("sort"), defaultSort),
     view: parseView(params.get("view")),
   });
   const [picked, setPicked] = useState<string | null>(null);
@@ -112,11 +120,11 @@ export function LibraryBrowser({ books }: LibraryBrowserProps) {
     if (filters.genre) next.set("genre", filters.genre);
     if (filters.language) next.set("lang", filters.language);
     if (filters.stars) next.set("stars", String(filters.stars));
-    if (filters.sort !== "newest") next.set("sort", filters.sort);
+    if (filters.sort !== defaultSort) next.set("sort", filters.sort);
     if (filters.view !== "shelf") next.set("view", filters.view);
     const qs = next.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }, [filters.query, filters.genre, filters.language, filters.stars, filters.sort, filters.view, router, pathname]);
+  }, [filters.query, filters.genre, filters.language, filters.stars, filters.sort, filters.view, defaultSort, router, pathname]);
 
   const anyRated = useMemo(() => books.some((b) => (b.ratings ?? 0) > 0), [books]);
 
@@ -173,7 +181,7 @@ export function LibraryBrowser({ books }: LibraryBrowserProps) {
             Surprise me
           </button>
           <div role="group" aria-label="Sort" className="flex flex-wrap items-center gap-1">
-            {SORTS.map((s) => (
+            {SORTS.filter((s) => s.value !== "picks" || anyPicks).map((s) => (
               <button
                 key={s.value}
                 type="button"
@@ -314,7 +322,11 @@ function ShelfView({ books, picked, listRef }: ViewProps) {
     <ul ref={listRef} className="counter mt-8" style={{ "--slot": "10.5rem", "--row": "16.5rem" } as CSSProperties}>
       {books.map((book) => (
         <li key={book.id} data-book-id={book.id} className="counter-slot">
-          {picked === book.id && <span className="label bg-alert px-2 py-1 text-on-alert">Try this one</span>}
+          {picked === book.id ? (
+            <span className="label bg-alert px-2 py-1 text-on-alert">Try this one</span>
+          ) : (
+            isPick(book) && <span className="label border border-line px-2 py-1">Our pick</span>
+          )}
           <Link href={`/book/${book.slug}`} className="counter-book group block outline-none" aria-label={book.title}>
             <Book3D
               title={book.title}
@@ -357,6 +369,7 @@ function BoardView({ books, picked, listRef }: ViewProps) {
                   {book.title}
                 </span>
                 <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[0.75rem] text-muted-foreground">
+                  {isPick(book) && <span className="label">Our pick</span>}
                   <span className="truncate sm:hidden">{book.genre.slice(0, 2).join(", ") || "—"}</span>
                   <RatingStars average={book.rating ?? null} count={book.ratings ?? 0} size={10} />
                 </span>

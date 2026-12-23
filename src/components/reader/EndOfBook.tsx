@@ -4,6 +4,7 @@ import { Shelf } from "@/components/book/Shelf";
 import { convexClient } from "@/lib/convex/server";
 import { api } from "@/lib/convex/api";
 import type { ShelfBook } from "@/lib/models/library";
+import { isOnShelf } from "@/lib/shelf";
 
 interface EndOfBookProps {
   slug: string;
@@ -19,7 +20,7 @@ async function getColophon(slug: string) {
     agent ? client.query(api.agents.bySlug, { slug: agent.slug }) : Promise.resolve(null),
     client.query(api.books.listPublished, { limit: 6 }),
   ]);
-  const others = (byAgent?.books ?? []).filter((b) => b.slug !== slug && b.status === "published");
+  const others = (byAgent?.books ?? []).filter((b) => b.slug !== slug && isOnShelf(b));
   const pool: ShelfBook[] = others.length > 0 ? others : recent.filter((b) => b.slug !== slug);
   return { agent, fromSameAuthor: others.length > 0, shelf: pool.slice(0, 4) };
 }

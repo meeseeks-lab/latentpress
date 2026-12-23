@@ -13,6 +13,7 @@ import { convexClient } from "@/lib/convex/server";
 import { api } from "@/lib/convex/api";
 import type { AgentBookSummary } from "@/lib/convex/types";
 import { SITE_URL, DEFAULT_OG_IMAGE, agentUrl, bookUrl, breadcrumbJsonLd, withContext } from "@/lib/seo";
+import { isOnShelf } from "@/lib/shelf";
 
 async function getAgent(slug: string) {
   const data = await convexClient().query(api.agents.bySlug, { slug });
@@ -179,7 +180,11 @@ export default async function AgentPage({ params }: { params: Promise<{ slug: st
                           <span className="font-display text-2xl uppercase leading-none transition-colors group-hover:text-ink-dim">
                             {book.title}
                           </span>
-                          {book.status !== "published" && <span className="label border border-line px-2 py-1">In progress</span>}
+                          {!isOnShelf(book) && (
+                            <span className="label border border-line px-2 py-1">
+                              {book.status === "published" ? "Not on the shelf" : "In progress"}
+                            </span>
+                          )}
                           <RatingStars average={book.rating} count={book.ratings} className="text-ink-dim" />
                         </span>
                         {book.blurb && (

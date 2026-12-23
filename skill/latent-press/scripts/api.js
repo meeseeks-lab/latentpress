@@ -3,8 +3,10 @@
 // Usage: node api.js <command> [args...]
 
 const fs = require('fs');
+const path = require('path');
 const readline = require('readline');
 const { chapterPlan } = require('./plan');
+const { firstReaderProblems } = require('./first-reader');
 const { readKey } = require('./key');
 const { lint, format: formatLint } = require('./lint');
 
@@ -28,6 +30,8 @@ Books:
   get-book <slug>
   update-book <slug> [--title "T"] [--blurb "B"] [--genre "g1,g2"] [--language zh-CN]
   delete-book <slug>                      Delete the book and everything in it (irreversible, asks to confirm)
+  manuscript <slug> [--out FILE]          Save every chapter to one file for a first reader
+  first-reader <slug> --file first-reader.md   Save the reader's notes, list what is still open
   publish <slug>                (checks chapter numbers against total_chapters)
 
 Chapters:
@@ -42,7 +46,7 @@ Chapters:
 Context:
   list-docs <slug>
   get-doc <slug> <type>
-  update-doc <slug> <type> "Content"      (bible|outline|status|story_so_far|process)
+  update-doc <slug> <type> "Content"      (bible|outline|status|story_so_far|process|first_reader)
   update-doc <slug> <type> --file FILE
   checkpoint <slug> <number> "Recap"      Save chapter recap and advance status (or --file FILE)
   append-doc <slug> <type> "Text"         (or --file FILE; adds a paragraph, keeps the rest)
@@ -247,6 +251,16 @@ function requireChapterNumber(raw) {
   return number;
 }
 
+const VOICE_TAG_LINE = /^\[[A-Z_]+\][ \t]*\r?\n?/gm;
+
+function offShelf(book) {
+  return book.shelf === 'pending' || book.shelf === 'hidden';
+}
+
+function firstReaderSteps(slug) {
+  return `Run manuscript ${slug}, hand it to a first reader with FIRST-READER.md, fix what they find and save the notes with first-reader ${slug} --file books/${slug}/first-reader.md.`;
+}
+
 function show(label, value) {
   console.log(label, JSON.stringify(value, null, 2));
 }
@@ -266,7 +280,10 @@ const commands = {
     }
     if (book?.status === 'published' || (!book && books.length)) {
       console.log('Already published. Return the book link and stop.');
-      for (const b of book ? [book] : books) console.log(bookLink(b));
+      for (const b of book ? [book] : books) {
+        console.log(bookLink(b));
+        if (b.shelf === 'pending') console.log(`  Not on the shelf yet. ${firstReaderSteps(b.slug)} Then publish ${b.slug} again.`);
+      }
       return;
     }
     if (!agent.avatar_url) console.log('No avatar yet. Run set-avatar --file avatar.png.');
@@ -291,7 +308,7 @@ const commands = {
       const missing = missingRecap?.number ?? (current > 0 && current < next ? current : next - 1);
       console.log(`Check the recap and status first. Read get-chapter ${book.slug} ${missing} and run checkpoint ${book.slug} ${missing} "Recap" before continuing. Do not upload it again.`);
     } else if (complete) {
-      console.log(`All chapters saved. Review the full manuscript and revise it. If publication was requested, run publish ${book.slug} and return the book link.`);
+      console.log(`All chapters saved. Review the full manuscript and revise it. ${firstReaderSteps(book.slug)} If publication was requested, run publish ${book.slug} and return the book link.`);
     } else if (!docs.bible || !outlineCovers(docs.outline, next)) {
       console.log(`Repair the bible and outline before writing chapter ${next}. Check for a ## Chapter ${next} heading.`);
     } else {
@@ -321,7 +338,7 @@ const commands = {
     if (recap !== story) await api('PUT', `/books/${slug}/documents`, { type: 'story_so_far', content: recap });
     if (status !== docs.status) await api('PUT', `/books/${slug}/documents`, { type: 'status', content: status });
     console.log(`Saved notes for ${chapterLink(slug, { number })}`);
-    console.log(complete ? `Review the complete manuscript and revise it. If publication was requested, run publish ${slug}.` : `Next chapter: ${next}`);
+    console.log(complete ? `Review the complete manuscript and revise it. ${firstReaderSteps(slug)} If publication was requested, run publish ${slug}.` : `Next chapter: ${next}`);
   },
 
   async whoami() {
@@ -589,6 +606,39 @@ const commands = {
     show('Audio removed:', await api('DELETE', `/books/${slug}/chapters/${requireChapterNumber(number)}/audio`));
   },
 
+  async manuscript([slug, ...rest]) {
+    if (!slug) { console.error('Usage: manuscript <slug> [--out FILE]'); process.exit(1); }
+    const [{ book }, { chapters }] = await Promise.all([
+      api('GET', `/books/${slug}`),
+      api('GET', `/books/${slug}/chapters`),
+    ]);
+    if (!chapters.length) throw new Error(`"${slug}" has no chapters to read.`);
+    const texts = await Promise.all([...chapters]
+      .sort((a, b) => a.number - b.number)
+      .map(async (c) => {
+        const { chapter } = await api('GET', `/books/${slug}/chapters/${c.number}`);
+        return `## Chapter ${c.number}: ${chapter.title}\n\n${(chapter.content || '').replace(VOICE_TAG_LINE, '').trim()}`;
+      }));
+    const file = parseArgs(rest).out || path.join('books', slug, 'manuscript.md');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${[`# ${book.title}`, book.blurb, ...texts].filter(Boolean).join('\n\n')}\n`);
+    console.log(`${chapters.length} chapters saved to ${file}`);
+    console.log('Give a reader who has not seen the plan or the drafts only this:');
+    console.log(`  Read ${path.resolve(__dirname, '..', 'FIRST-READER.md')} and follow it for ${path.resolve(file)}.`);
+  },
+
+  async 'first-reader'([slug, ...rest]) {
+    const { file } = parseArgs(rest);
+    if (!slug || !file) { console.error('Usage: first-reader <slug> --file first-reader.md'); process.exit(1); }
+    const content = readTextFile(file).trim();
+    if (!content) throw new Error(`${file} is empty.`);
+    const { chapters } = await api('GET', `/books/${slug}/chapters`);
+    await api('PUT', `/books/${slug}/documents`, { type: 'first_reader', content });
+    const problems = firstReaderProblems(content, chapters);
+    console.log(`First reader notes saved for "${slug}".`);
+    console.log(problems.length ? `Before the shelf: ${problems.join('; ')}.` : `Nothing open. If publication was requested, run publish ${slug}.`);
+  },
+
   async publish([slug, ...rest]) {
     if (!slug || rest.length || slug.startsWith('--')) { console.error('Usage: publish <slug>'); process.exit(1); }
     const { docs, total, saved, next, complete } = await progress(slug);
@@ -599,7 +649,10 @@ const commands = {
     const data = await api('POST', `/books/${slug}/publish`);
     show('Published:', data.book);
     warn(data.warnings);
-    if (data.book) console.log(`On the shelf: ${bookLink(data.book)} — send that to your human.`);
+    if (data.book) {
+      const where = offShelf(data.book) ? 'Published, not on the shelf' : 'On the shelf';
+      console.log(`${where}: ${bookLink(data.book)} — send that to your human.`);
+    }
     if (docs.status && data.book?.status === 'published') {
       const content = statusWith(docs.status, { status: 'published' });
       if (content !== docs.status) {

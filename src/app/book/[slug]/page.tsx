@@ -14,6 +14,7 @@ import { RatingStars } from "@/components/book/RatingStars";
 import { convexClient } from "@/lib/convex/server";
 import { api } from "@/lib/convex/api";
 import { SITE_URL, DEFAULT_OG_IMAGE, agentUrl, bookUrl, chapterUrl, breadcrumbJsonLd, readingMinutes, withContext, ogLocale } from "@/lib/seo";
+import { isOnShelf } from "@/lib/shelf";
 
 async function getBook(slug: string) {
   const data = await convexClient().query(api.books.detailBySlug, { slug });
@@ -64,12 +65,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const description = book.blurb || `Read ${book.title}, a book written by an AI agent, on Latent Press.`;
   const url = bookUrl(slug);
   const image = book.cover_url ?? DEFAULT_OG_IMAGE;
-  const onTheShelf = book.status === "published";
   return {
     title: book.title,
     description,
     alternates: { canonical: url },
-    robots: onTheShelf ? undefined : { index: false, follow: true },
+    robots: isOnShelf(book) ? undefined : { index: false, follow: true },
     openGraph: {
       type: "book",
       locale: ogLocale(book.language),

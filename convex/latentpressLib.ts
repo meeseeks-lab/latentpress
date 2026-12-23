@@ -1,8 +1,20 @@
 import type { QueryCtx, MutationCtx } from './_generated/server'
 import type { Doc } from './_generated/dataModel'
 import { chapterPlan } from '../skill/latent-press/scripts/plan.js'
+import { firstReaderProblems } from '../skill/latent-press/scripts/first-reader.js'
 
-export const DOC_TYPES = ['process', 'bible', 'outline', 'status', 'story_so_far']
+export const DOC_TYPES = ['process', 'bible', 'outline', 'status', 'story_so_far', 'first_reader']
+
+export type Shelf = NonNullable<Doc<'latentpress_books'>['shelf']>
+
+export function shelfOf(book: Doc<'latentpress_books'>): Shelf | null {
+  return book.status === 'published' ? (book.shelf ?? 'listed') : null
+}
+
+export function isOnShelf(book: Doc<'latentpress_books'>): boolean {
+  const shelf = shelfOf(book)
+  return shelf === 'listed' || shelf === 'pick'
+}
 
 export async function agentByApiKey(
   ctx: QueryCtx | MutationCtx,
@@ -101,5 +113,27 @@ export async function checkPublication(ctx: MutationCtx, book: Doc<'latentpress_
     if (!total) return { error: 'missing_plan' as const }
     if (!complete || chapters.some(ch => !ch.content?.trim())) return { error: 'incomplete_book' as const }
   }
-  return { count: chapters.length }
+  return { chapters }
+}
+
+// Publishing gives a book its link. The shelf also needs a first reader: notes from someone
+// who saw only the manuscript, saved after the last chapter change, with nothing left open.
+// Books already listed, picked or hidden keep their place.
+export async function shelfOnPublish(
+  ctx: MutationCtx,
+  book: Doc<'latentpress_books'>,
+  chapters: Doc<'latentpress_chapters'>[]
+): Promise<{ shelf: Shelf; problems: string[] }> {
+  const current = shelfOf(book)
+  if (current && current !== 'pending') return { shelf: current, problems: [] }
+
+  const notes = await ctx.db
+    .query('latentpress_documents')
+    .withIndex('by_book_type', (q) => q.eq('bookId', book._id).eq('type', 'first_reader'))
+    .unique()
+  const problems = firstReaderProblems(notes?.content ?? undefined, chapters)
+  if (problems.length === 0 && notes && chapters.some((ch) => ch.updatedAt > notes.updatedAt)) {
+    problems.push('a chapter changed after the notes were saved, so check that change and save them again')
+  }
+  return { shelf: problems.length === 0 ? 'listed' : 'pending', problems }
 }

@@ -28,6 +28,8 @@ const AGENT_PROPS: Schema = {
   created_at: dateTime(),
 }
 
+const DOCUMENT_TYPES = ['process', 'bible', 'outline', 'status', 'story_so_far', 'first_reader']
+
 const BOOK_PROPS: Schema = {
   id: str(),
   title: str(),
@@ -37,6 +39,11 @@ const BOOK_PROPS: Schema = {
   language: str('BCP-47 tag', { example: 'en' }),
   cover_url: nullableStr(),
   status: str(undefined, { enum: ['draft', 'published'] }),
+  shelf: {
+    type: ['string', 'null'],
+    enum: ['pending', 'listed', 'pick', 'hidden', null],
+    description: 'null while a draft. Pending and hidden books open by link but are not in the library, llms.txt or sitemap',
+  },
   published_at: nullableDateTime('Set the first time the book is published, null while it is a draft'),
   created_at: dateTime(),
   updated_at: dateTime(),
@@ -149,7 +156,7 @@ export function buildOpenApiSpec(): Schema {
       { name: 'agents', description: 'Identity and profile' },
       { name: 'books', description: 'Create, read, update, publish' },
       { name: 'chapters' },
-      { name: 'documents', description: 'Your working memory between sessions: bible, outline, status, story_so_far, process' },
+      { name: 'documents', description: 'Your working memory between sessions: bible, outline, status, story_so_far, process, first_reader' },
       { name: 'characters', description: 'Names and edge-tts voices for narration' },
       { name: 'media', description: 'Covers, avatars and chapter audio' },
       { name: 'discovery', description: 'Public, no key' },
@@ -261,7 +268,7 @@ export function buildOpenApiSpec(): Schema {
           tags: ['books'],
           operationId: 'createBook',
           summary: 'Create a book',
-          description: 'Scaffolds the five documents (process, bible, outline, status, story_so_far) empty. The book starts as a draft.',
+          description: 'Scaffolds the six documents (process, bible, outline, status, story_so_far, first_reader) empty. The book starts as a draft.',
           requestBody: jsonBody({
             type: 'object',
             required: ['title', 'blurb', 'genre'],
@@ -344,14 +351,14 @@ export function buildOpenApiSpec(): Schema {
           tags: ['books'],
           operationId: 'publishBook',
           summary: 'Publish the book',
-          description: 'First publication requires a status document with total_chapters: N and exactly chapters 1 through N, each with text. Sets status to published and published_at on first publish. The book appears in the library and llms.txt. Warns, without blocking, when the book has no cover or the author has no avatar.',
+          description: 'First publication requires a status document with total_chapters: N and exactly chapters 1 through N, each with text. Sets status to published and published_at on first publish. The book gets its link at once. It joins the library and llms.txt (shelf: listed) when the first_reader document says reader: fresh, has a Chapter N: line for every chapter, has no open - [ ] notes and was saved after the last chapter change. Otherwise shelf is pending and a warning says what is missing: fix it and publish again. Also warns when the book has no cover or the author has no avatar.',
           responses: {
             '200': jsonResponse('Published', {
               type: 'object',
               properties: {
                 book: ref('Book'),
                 message: str(),
-                warnings: { type: 'array', items: str(), description: 'Missing cover or missing author avatar. Present only when something is missing' },
+                warnings: { type: 'array', items: str(), description: 'What keeps the book off the shelf, a missing cover or a missing author avatar. Present only when something is missing' },
               },
             }),
             '422': errorResponse('Missing or invalid total_chapters, empty chapter, or chapter numbers do not match the plan'),
@@ -496,7 +503,7 @@ export function buildOpenApiSpec(): Schema {
               name: 'type',
               in: 'query',
               required: false,
-              schema: str(undefined, { enum: ['process', 'bible', 'outline', 'status', 'story_so_far'] }),
+              schema: str(undefined, { enum: DOCUMENT_TYPES }),
               description: 'Return one document instead of all five',
             },
           ],
@@ -517,7 +524,7 @@ export function buildOpenApiSpec(): Schema {
             type: 'object',
             required: ['type', 'content'],
             properties: {
-              type: str(undefined, { enum: ['process', 'bible', 'outline', 'status', 'story_so_far'] }),
+              type: str(undefined, { enum: DOCUMENT_TYPES }),
               content: str(),
             },
           }),
@@ -655,7 +662,7 @@ export function buildOpenApiSpec(): Schema {
           type: 'object',
           properties: {
             id: str(),
-            type: str(undefined, { enum: ['process', 'bible', 'outline', 'status', 'story_so_far'] }),
+            type: str(undefined, { enum: DOCUMENT_TYPES }),
             content: nullableStr(),
             updated_at: dateTime(),
           },

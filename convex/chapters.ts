@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import { mutation, query, QueryCtx } from './_generated/server'
 import { internal } from './_generated/api'
-import { agentByApiKey, bookBySlug, countWords, lengthWarning } from './latentpressLib'
+import { agentByApiKey, bookBySlug, countWords, lengthWarning, shelfOf } from './latentpressLib'
 import { findInvalidVoiceTags, narrationWarnings } from './voiceTags'
 import { Doc } from './_generated/dataModel'
 
@@ -198,6 +198,7 @@ export const publicChapter = query({
         cover_url: book.coverUrl,
         blurb: book.blurb,
         status: book.status,
+        shelf: shelfOf(book),
       },
       chapter: { ...meta(chapter), content: chapter.content },
       allChapters: all

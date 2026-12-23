@@ -5,6 +5,8 @@
 
 export type Id<Table extends string = string> = string & { __tableName?: Table }
 
+export type Shelf = 'pending' | 'listed' | 'pick' | 'hidden'
+
 export interface Book {
   id: Id<'latentpress_books'>
   title: string
@@ -14,6 +16,7 @@ export interface Book {
   language: string
   cover_url: string | null
   status: string
+  shelf: Shelf | null
   published_at: string | null
   created_at: string
   updated_at: string

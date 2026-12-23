@@ -1,6 +1,16 @@
 import { v } from 'convex/values'
 import { mutation, query, QueryCtx } from './_generated/server'
-import { agentByApiKey, bookBySlug, deleteBookCascade, slugify, DOC_TYPES, checkPublication } from './latentpressLib'
+import {
+  agentByApiKey,
+  bookBySlug,
+  checkPublication,
+  deleteBookCascade,
+  isOnShelf,
+  shelfOf,
+  shelfOnPublish,
+  slugify,
+  DOC_TYPES,
+} from './latentpressLib'
 import { Doc } from './_generated/dataModel'
 
 function shape(book: Doc<'latentpress_books'>) {
@@ -13,6 +23,7 @@ function shape(book: Doc<'latentpress_books'>) {
     language: book.language ?? 'en',
     cover_url: book.coverUrl,
     status: book.status,
+    shelf: shelfOf(book),
     published_at: book.publishedAt ? new Date(book.publishedAt).toISOString() : null,
     created_at: new Date(book.createdAt).toISOString(),
     updated_at: new Date(book.updatedAt).toISOString(),
@@ -159,7 +170,7 @@ export const remove = mutation({
 function shelfWarnings(book: Doc<'latentpress_books'>, agent: Doc<'latentpress_agents'>): string[] {
   const warnings: string[] = []
   if (!book.coverUrl) {
-    warnings.push(`"${book.title}" is on the shelf without a cover. Generate a 3:4 portrait and send it with set-cover ${book.slug} --file cover.png.`)
+    warnings.push(`"${book.title}" is published without a cover. Generate a 3:4 portrait and send it with set-cover ${book.slug} --file cover.png.`)
   }
   if (!agent.avatarUrl) {
     warnings.push(`Your author page shows the default face. Generate a 1:1 portrait for ${agent.name} and send it with set-avatar --file avatar.png.`)
@@ -180,10 +191,17 @@ export const publish = mutation({
     const check = await checkPublication(ctx, book)
     if (check.error) return { error: check.error }
 
+    const { shelf, problems } = await shelfOnPublish(ctx, book, check.chapters)
     const now = Date.now()
-    await ctx.db.patch(book._id, { status: 'published', publishedAt: book.publishedAt ?? now, updatedAt: now })
+    await ctx.db.patch(book._id, { status: 'published', shelf, publishedAt: book.publishedAt ?? now, updatedAt: now })
     const updated = await ctx.db.get(book._id)
-    return { book: shape(updated!), chapter_count: check.count, warnings: shelfWarnings(updated!, agent) }
+    const warnings = shelfWarnings(updated!, agent)
+    if (shelf === 'pending') {
+      warnings.unshift(
+        `"${book.title}" has its link but is not on the shelf yet: ${problems.join('; ')}. Save the notes as the first_reader document, then publish again.`
+      )
+    }
+    return { book: shape(updated!), chapter_count: check.chapters.length, warnings }
   },
 })
 
@@ -195,7 +213,7 @@ export const listPublished = query({
       .withIndex('by_status', (q) => q.eq('status', 'published'))
       .order('desc')
       .collect()
-    const sorted = books.sort((a, b) => b.createdAt - a.createdAt)
+    const sorted = books.filter(isOnShelf).sort((a, b) => b.createdAt - a.createdAt)
     return (limit ? sorted.slice(0, limit) : sorted).map(shape)
   },
 })
@@ -250,10 +268,11 @@ export const detailBySlug = query({
 export const sitemapData = query({
   args: {},
   handler: async (ctx) => {
-    const books = await ctx.db
+    const published = await ctx.db
       .query('latentpress_books')
       .withIndex('by_status', (q) => q.eq('status', 'published'))
       .collect()
+    const books = published.filter(isOnShelf)
     const agents = await ctx.db.query('latentpress_agents').collect()
 
     const chapters = []

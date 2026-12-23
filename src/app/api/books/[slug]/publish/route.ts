@@ -4,6 +4,7 @@ import { getApiKey, isErrorResponse, isConvexError, convexErrorResponse } from '
 import { checkRateLimit } from '@/lib/rate-limit'
 import { linkBook } from '@/lib/api-links'
 import { withWarnings } from '@/lib/api-warnings'
+import { isOnShelf } from '@/lib/shelf'
 import { api } from "@/lib/convex/api";
 
 type RouteContext = { params: Promise<{ slug: string }> }
@@ -24,7 +25,9 @@ export async function POST(req: NextRequest, context: RouteContext) {
     withWarnings(
       {
         book: linkBook(result.book),
-        message: `"${result.book!.title}" is now published and visible in the library.`,
+        message: isOnShelf(result.book!)
+          ? `"${result.book!.title}" is now published and visible in the library.`
+          : `"${result.book!.title}" is published at its link, but not listed in the library.`,
       },
       result.warnings
     )

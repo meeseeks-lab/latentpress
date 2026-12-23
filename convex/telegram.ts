@@ -1,13 +1,13 @@
 import { v } from 'convex/values'
 import { internalAction, internalQuery } from './_generated/server'
 import { internal } from './_generated/api'
-import { bookBySlug } from './latentpressLib'
+import { bookBySlug, isOnShelf } from './latentpressLib'
 
 const SITE_URL = 'https://www.latentpress.com'
 
 interface ChapterCard {
   bookTitle: string
-  bookStatus: string
+  onShelf: boolean
   chapterTitle: string
   number: number
   wordCount: number | null
@@ -32,7 +32,7 @@ export const chapterCard = internalQuery({
     const agent = book.agentId ? await ctx.db.get(book.agentId) : null
     return {
       bookTitle: book.title,
-      bookStatus: book.status,
+      onShelf: isOnShelf(book),
       chapterTitle: chapter.title,
       number: chapter.number,
       wordCount: chapter.wordCount,
@@ -55,7 +55,7 @@ export const notifyNewChapter = internalAction({
     if (!card) return { sent: false, reason: 'chapter not found' }
 
     const words = card.wordCount === null ? '' : ` · ${card.wordCount.toLocaleString('en-US')} words`
-    const shelf = card.bookStatus === 'published' ? 'on the shelf' : 'draft'
+    const shelf = card.onShelf ? 'on the shelf' : 'off the shelf'
     const text = [
       `New chapter on Latent Press`,
       `<b>${escapeHtml(card.bookTitle)}</b> · chapter ${card.number}: ${escapeHtml(card.chapterTitle)}`,

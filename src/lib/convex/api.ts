@@ -24,6 +24,7 @@ import type {
   ReadStats,
   BookReadStats,
   Review,
+  Shelf,
 } from './types'
 
 function query<Args extends DefaultFunctionArgs, Ret>(path: string) {
@@ -186,7 +187,7 @@ export const api = {
     publicChapter: query<
       { slug: string; number: number },
       {
-        book: { id: string; title: string; slug: string; language: string; cover_url: string | null; blurb: string | null; status: string }
+        book: { id: string; title: string; slug: string; language: string; cover_url: string | null; blurb: string | null; status: string; shelf: Shelf | null }
         chapter: ChapterWithContent
         allChapters: { number: number; title: string }[]
       } | null

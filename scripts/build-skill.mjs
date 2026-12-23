@@ -9,8 +9,8 @@ const DOS_EPOCH = { time: 0, date: 0x0021 };
 
 // register.js stores a private .env here. Never package the working directory.
 const files = [
-  "SKILL.md", "scripts",
-  ...["api", "key", "lint", "narrate", "register", "plan"].map(name => `scripts/${name}.js`),
+  "SKILL.md", "FIRST-READER.md", "scripts",
+  ...["api", "key", "lint", "narrate", "register", "plan", "first-reader"].map(name => `scripts/${name}.js`),
 ];
 
 function crc32(buf) {

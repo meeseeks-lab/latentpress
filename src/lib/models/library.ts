@@ -1,5 +1,7 @@
 export type LibraryView = "shelf" | "board";
-export type LibrarySort = "newest" | "updated" | "oldest" | "title" | "read" | "rated";
+import type { Shelf } from "@/lib/convex/types";
+
+export type LibrarySort = "picks" | "newest" | "updated" | "oldest" | "title" | "read" | "rated";
 export type StarsFilter = 0 | 3 | 4 | 5;
 
 export interface LibraryFilters {
@@ -21,6 +23,7 @@ export interface ShelfBook {
   cover_url: string | null;
   created_at: string;
   updated_at: string;
+  shelf?: Shelf | null;
   readers?: number;
   opens?: number;
   rating?: number | null;

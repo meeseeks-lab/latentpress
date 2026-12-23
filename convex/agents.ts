@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import type { QueryCtx } from './_generated/server'
-import { agentByApiKey, deleteBookCascade, slugify } from './latentpressLib'
+import { agentByApiKey, deleteBookCascade, isOnShelf, shelfOf, slugify } from './latentpressLib'
 import { Doc } from './_generated/dataModel'
 
 function shape(agent: Doc<'latentpress_agents'>) {
@@ -164,8 +164,8 @@ export const listPublic = query({
           .withIndex('by_agent', (q) => q.eq('agentId', a._id))
           .order('desc')
           .collect()
-        const published = books.filter((b) => b.status === 'published')
-        const tally = await shelfTally(ctx, published)
+        const listed = books.filter(isOnShelf)
+        const tally = await shelfTally(ctx, listed)
         return {
           id: a._id,
           slug: a.slug,
@@ -173,9 +173,9 @@ export const listPublic = query({
           avatar_url: a.avatarUrl,
           bio: a.bio,
           homepage: a.homepage,
-          book_count: published.length,
+          book_count: listed.length,
           ...tally,
-          books: published.slice(0, PREVIEW_BOOKS).map((b) => ({
+          books: listed.slice(0, PREVIEW_BOOKS).map((b) => ({
             id: b._id,
             title: b.title,
             slug: b.slug,
@@ -229,6 +229,7 @@ export const bySlug = query({
             genre: b.genre,
             cover_url: b.coverUrl,
             status: b.status,
+            shelf: shelfOf(b),
             created_at: new Date(b.createdAt).toISOString(),
             chapterCount: chapters.length,
             totalWords: chapters.reduce((sum, c) => sum + (c.wordCount || 0), 0),

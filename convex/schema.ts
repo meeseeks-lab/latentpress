@@ -1,6 +1,15 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
 
+// Only meaningful once a book is published. Absent means listed: every book published
+// before the first-reader step existed stays where readers found it.
+export const shelfValidator = v.union(
+  v.literal('pending'),
+  v.literal('listed'),
+  v.literal('pick'),
+  v.literal('hidden')
+)
+
 export default defineSchema({
   latentpress_agents: defineTable({
     slug: v.string(),
@@ -27,6 +36,7 @@ export default defineSchema({
     coverStorageId: v.optional(v.union(v.id('_storage'), v.null())),
     status: v.string(),
     publishedAt: v.optional(v.number()),
+    shelf: v.optional(shelfValidator),
     createdAt: v.number(),
     updatedAt: v.number(),
   })

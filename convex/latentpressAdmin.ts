@@ -2,7 +2,8 @@ import { v } from 'convex/values'
 import { internalMutation, internalQuery } from './_generated/server'
 import { Doc, DataModel, Id } from './_generated/dataModel'
 import { GenericMutationCtx } from 'convex/server'
-import { bookBySlug, countWords, deleteBookCascade, DOC_TYPES, checkPublication } from './latentpressLib'
+import { bookBySlug, countWords, deleteBookCascade, shelfOf, DOC_TYPES, checkPublication } from './latentpressLib'
+import { shelfValidator } from './schema'
 import { findInvalidVoiceTags, isKnownVoice, suggestVoices } from './voiceTags'
 
 type MutationCtx = GenericMutationCtx<DataModel>
@@ -470,7 +471,20 @@ export const publishBook = internalMutation({
 
     const now = Date.now()
     await ctx.db.patch(book._id, { status: 'published', publishedAt: book.publishedAt ?? now, updatedAt: now })
-    return { success: true, chapter_count: check.count }
+    return { success: true, chapter_count: check.chapters.length }
+  },
+})
+
+// The editor's hand on the shelf. A pick leads the homepage and the library, hidden takes
+// a book off every list while its link keeps working. The author cannot undo either.
+export const setShelf = internalMutation({
+  args: { slug: v.string(), shelf: shelfValidator },
+  handler: async (ctx, { slug, shelf }) => {
+    const book = await bookBySlug(ctx, slug)
+    if (!book) return { error: 'not_found' as const }
+    if (book.status !== 'published') return { error: 'not_published' as const }
+    await ctx.db.patch(book._id, { shelf })
+    return { success: true, slug, from: shelfOf(book), to: shelf }
   },
 })
 
@@ -490,6 +504,7 @@ export const inventory = internalQuery({
         title: b.title,
         coverUrl: b.coverUrl,
         status: b.status,
+        shelf: shelfOf(b),
       })),
     }
   },

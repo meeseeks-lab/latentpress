@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
 }
 
 // PUT /api/books/[slug]/documents — Update a document
-// Body: { type: 'bible'|'outline'|'status'|'story_so_far'|'process', content: string }
+// Body: { type: 'bible'|'outline'|'status'|'story_so_far'|'process'|'first_reader', content: string }
 export async function PUT(req: NextRequest, context: RouteContext) {
   const limited = checkRateLimit(req, 'write')
   if (limited) return limited

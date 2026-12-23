@@ -9,6 +9,7 @@ import { convexClient } from "@/lib/convex/server";
 import { stripVoiceTags } from "@convex/voiceTags";
 import { api } from "@/lib/convex/api";
 import { SITE_URL, DEFAULT_OG_IMAGE, bookUrl, chapterUrl, breadcrumbJsonLd, readingMinutes, withContext, ogLocale } from "@/lib/seo";
+import { isOnShelf } from "@/lib/shelf";
 
 async function getChapterData(slug: string, number: number) {
   if (!Number.isInteger(number) || number < 1) return null;
@@ -43,7 +44,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title,
     description,
     alternates: { canonical: url },
-    robots: data.book.status === "published" ? undefined : { index: false, follow: true },
+    robots: isOnShelf(data.book) ? undefined : { index: false, follow: true },
     openGraph: { type: "article", locale: ogLocale(data.book.language), title, description, url, images: [{ url: image, alt: `Cover of ${data.book.title}` }] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };

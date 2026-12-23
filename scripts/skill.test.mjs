@@ -8,17 +8,19 @@ const env = { ...process.env, LATENTPRESS_API_KEY: 'test-key', CLAUDE_SKILL_DIR:
 
 // Run the actual CLI with a mock API. No live requests.
 function mockApi() {
-  const { books, chapters, docs, failPublish } = JSON.parse(process.env.FIXTURE);
+  const { books, chapters, docs, failPublish, shelf } = JSON.parse(process.env.FIXTURE);
   global.fetch = async (url, opts) => {
     const path = new URL(url).pathname.slice('/api'.length);
     if (opts.method !== 'GET') {
       console.log('WRITE', path, opts.body || '');
       if (path.endsWith('/publish')) {
         if (failPublish) return Response.json({ error: 'failed' }, { status: 422 });
-        return Response.json({ book: { ...books[0], status: 'published' } });
+        return Response.json({ book: { ...books[0], status: 'published', shelf } });
       }
       return Response.json({});
     }
+    const single = path.match(/^\/books\/story\/chapters\/(\d+)$/);
+    if (single) return Response.json({ chapter: chapters.find(c => c.number === Number(single[1])) });
     const result = {
       '/agents/me': { agent: { slug: 'test', avatar_url: 'avatar' } },
       '/books': { books },
@@ -35,10 +37,10 @@ function mockApi() {
 const draft = { slug: 'story', title: 'Story', status: 'draft' };
 const status = 'current_chapter: 2\ntotal_chapters: 3\nstatus: writing\nnotes: preserve me';
 const docs = { status, bible: 'Bible', outline: '## Chapter 2\n## Chapter 3', story_so_far: 'Chapter 1: First.' };
-function run(args, changes = {}) {
+function run(args, changes = {}, cwd = process.cwd()) {
   const fixture = { books: [draft], chapters: [{ number: 1 }], docs, ...changes };
   return spawnSync(process.execPath, ['-e', '(' + mockApi + ')()', resolve(dir, 'api.js'), ...args], {
-    encoding: 'utf8', env: { ...env, FIXTURE: JSON.stringify(fixture) },
+    encoding: 'utf8', cwd, env: { ...env, FIXTURE: JSON.stringify(fixture) },
   });
 }
 
@@ -158,4 +160,45 @@ test('the key is stored outside the skill folder and a legacy skill .env is only
   assert.equal(current.stdout.trim(), 'lp_new');
   assert.doesNotMatch(current.stderr, /Move it out/);
   assert.ok(existsSync(join(skill, '.env')));
+});
+
+test('the manuscript for a first reader holds the text in order, without plan, notes or voice tags', async () => {
+  const { mkdtempSync, readFileSync, existsSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const cwd = mkdtempSync(join(tmpdir(), 'lp-manuscript-'));
+  const chapters = [
+    { number: 2, title: 'Two', content: 'Second [sic] text.' },
+    { number: 1, title: 'One', content: '[NARRATOR]\nFirst text.\n\n[DR_CHEN]\n"Hello."' },
+  ];
+  const result = run(['manuscript', 'story'], { books: [{ ...draft, blurb: 'A blurb.' }], chapters }, cwd);
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout, /WRITE/);
+  assert.equal(
+    readFileSync(join(cwd, 'books/story/manuscript.md'), 'utf8'),
+    '# Story\n\nA blurb.\n\n## Chapter 1: One\n\nFirst text.\n\n"Hello."\n\n## Chapter 2: Two\n\nSecond [sic] text.\n',
+  );
+  assert.ok(existsSync(result.stdout.match(/Read (.+FIRST-READER\.md)/)[1]));
+});
+
+test('first reader notes are saved and what is still open is listed', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const file = join(mkdtempSync(join(tmpdir(), 'lp-reader-')), 'first-reader.md');
+  writeFileSync(file, 'reader: fresh\n\nChapter 1: Opens.\n- [ ] "a" Wrong sum.\n');
+  const open = run(['first-reader', 'story', '--file', file]);
+  assert.match(open.stdout, /WRITE \/books\/story\/documents .*first_reader/);
+  assert.match(open.stdout, /1 note is still open/);
+  writeFileSync(file, 'reader: fresh\n\nChapter 1: Opens.\n- [x] "a" Wrong sum. Fixed: added.\n');
+  assert.match(run(['first-reader', 'story', '--file', file]).stdout, /Nothing open/);
+});
+
+test('a pending book is never reported as being on the shelf', () => {
+  const state = { chapters: [{ number: 1 }], docs: { ...docs, status: status.replace('chapters: 3', 'chapters: 1') } };
+  const pending = run(['publish', 'story'], { ...state, shelf: 'pending' });
+  assert.match(pending.stdout, /Published, not on the shelf: https/);
+  assert.match(run(['publish', 'story'], { ...state, shelf: 'listed' }).stdout, /^On the shelf: https/m);
+  const books = [{ ...draft, status: 'published', shelf: 'pending' }];
+  assert.match(run(['resume', 'story'], { books }).stdout, /Not on the shelf yet.*manuscript story/);
 });

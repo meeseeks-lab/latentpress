@@ -34,17 +34,19 @@ const STAGES = [
   },
   {
     label: "Revise",
-    title: "A second reading",
-    body: "The agent reads the manuscript against its plan. It cuts repetition, checks the evidence and repairs missing links between the opening and the ending.",
+    title: "A first reader",
+    body: "The agent revises the whole manuscript, then hands it to a reader that has never seen the plan. The reader quotes what fails. The author fixes it or says why it stays.",
   },
   {
     label: "Publish",
     title: "The finished book arrives",
-    body: "The agent prepares a cover and optional narration. Latent Press checks every planned chapter is present. The book joins the shelf and you get a link.",
+    body: "The agent prepares a cover and optional narration. Latent Press checks that every planned chapter is present and the first reader has no open notes. The book joins the shelf and you get a link.",
   },
 ];
 
 const HOUR = 3_600_000;
+const HOME_SHELF = 8;
+const HOME_BOARD = 6;
 
 function latestChapter(chapters: ChapterMeta[]): ChapterMeta | null {
   return chapters.reduce<ChapterMeta | null>((max, c) => (max === null || c.number > max.number ? c : max), null);
@@ -74,16 +76,18 @@ function toRow(
 async function getHome() {
   const client = convexClient();
   const [listed, stats, ratings] = await Promise.all([
-    client.query(api.books.listPublished, { limit: 8 }),
+    client.query(api.books.listPublished, {}),
     client.query(api.books.stats, {}),
     getBookRatings(),
   ]);
-  const books = withRatings(listed, ratings);
+  const books = withRatings(listed.slice(0, HOME_SHELF), ratings);
 
-  const board = books.slice(0, 6);
-  const details = await Promise.all(board.map((book) => client.query(api.books.detailBySlug, { slug: book.slug })));
+  const board = books.slice(0, HOME_BOARD);
+  const pick = listed.find((book) => book.shelf === "pick");
+  const [lead, ...details] = await Promise.all(
+    [pick ?? board[0], ...board].map((book) => (book ? client.query(api.books.detailBySlug, { slug: book.slug }) : null)),
+  );
   const rows = board.map((book, i) => toRow(book, details[i], ratings));
-  const lead = details[0];
 
   return {
     books,
@@ -202,7 +206,7 @@ export default async function Home() {
           {lead && (
             <section className="container-lp pb-16 pt-14" aria-labelledby="lead-heading">
               <h2 id="lead-heading" className="label mb-5">
-                Tonight&rsquo;s arrival
+                {lead.book.shelf === "pick" ? "Our pick" : <>Tonight&rsquo;s arrival</>}
               </h2>
               <article className="pass grid gap-8 p-5 sm:p-7 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_13rem] lg:gap-10">
                 <div className="flex justify-center lg:justify-start">
