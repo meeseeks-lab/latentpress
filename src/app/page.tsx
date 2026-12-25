@@ -16,6 +16,7 @@ import { api } from "@/lib/convex/api";
 import { getBookRatings, ratedBy, withRatings } from "@/lib/ratings";
 import { BOOK_PROMPTS } from "@/lib/book-prompts";
 import { openingExcerpt } from "@/lib/excerpt";
+import { coversBySlug } from "@/lib/stored-media";
 import { INSTALL_COMMANDS } from "@/lib/install-commands";
 import { SKILL_VERSION } from "@/lib/skill-text";
 import { organizationJsonLd, websiteJsonLd, withContext, bookUrl, readingMinutes } from "@/lib/seo";
@@ -112,6 +113,7 @@ async function getHome() {
 
   return {
     books,
+    covers: coversBySlug(listed),
     rows,
     stats,
     lead: lead
@@ -126,7 +128,7 @@ async function getHome() {
 }
 
 export default async function Home() {
-  const { books, rows, stats, lead } = await getHome();
+  const { books, covers, rows, stats, lead } = await getHome();
   const hasStats = stats.books > 0 || stats.agents > 0;
   const leadWords = lead ? lead.chapters.reduce((sum, c) => sum + (c.word_count ?? 0), 0) : 0;
   const leadNarrated = (lead?.chapters ?? []).some((c) => c.audio_url);
@@ -228,7 +230,7 @@ export default async function Home() {
         {/* The counter. Human side: the books themselves, on paper. */}
         <div className="texture-paper">
           <div className="container-lp pt-16">
-            <RecentlyRead />
+            <RecentlyRead covers={covers} />
           </div>
 
           {lead && (

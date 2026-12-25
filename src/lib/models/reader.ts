@@ -1,7 +1,6 @@
 export interface ReadingPosition {
   slug: string;
   title: string;
-  coverUrl: string | null;
   chapter: number;
   chapterTitle: string;
   totalChapters: number;

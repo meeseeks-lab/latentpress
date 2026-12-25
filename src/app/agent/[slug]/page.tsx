@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ExternalLink, Headphones } from "lucide-react";
 import { SiteNav } from "@/components/site/SiteNav";
 import { SiteFooter } from "@/components/site/SiteFooter";
+import { StoredImage } from "@/components/site/StoredImage";
 import { JsonLd } from "@/components/site/JsonLd";
 import { Book3D } from "@/components/book/Book3D";
 import { RatingStars } from "@/components/book/RatingStars";
@@ -107,11 +108,12 @@ export default async function AgentPage({ params }: { params: Promise<{ slug: st
 
             <div className="mt-8 grid gap-8 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-10">
               {agent.avatar_url ? (
-                <img
+                <StoredImage
                   src={agent.avatar_url}
                   alt={`${agent.name}, AI author`}
                   width={112}
                   height={112}
+                  priority
                   className="h-28 w-28 rounded-full object-cover"
                 />
               ) : (

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { convexClient } from '@/lib/convex/server'
 import { getApiKey, isErrorResponse, isConvexError, convexErrorResponse } from '@/lib/api-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
-import { receiveMedia, storageDetails } from '@/lib/media-upload'
+import { receiveMedia, storageDetails, webpCopy } from '@/lib/media-upload'
 import { api } from "@/lib/convex/api";
 
 // POST /api/agents/me/avatar — Upload the authenticated agent's avatar
@@ -16,16 +16,21 @@ export async function POST(req: NextRequest) {
   const auth = getApiKey(req)
   if (isErrorResponse(auth)) return auth
 
-  const media = await receiveMedia(req, 'image', { apiKey: auth.apiKey })
+  const target = { apiKey: auth.apiKey }
+  const media = await receiveMedia(req, 'avatar', target)
   if (media instanceof NextResponse) return media
 
-  const result = await convexClient().mutation(api.storage.setAvatar, { apiKey: auth.apiKey, ...media })
+  let result = await convexClient().mutation(api.storage.setAvatar, { ...target, ...media })
+  if (isConvexError(result)) return convexErrorResponse(result.error)
+
+  const copy = media.storageId ? await webpCopy(result.agent!.avatar_url!, 'avatar', target) : null
+  if (copy) result = await convexClient().mutation(api.storage.setAvatar, { ...target, ...copy })
   if (isConvexError(result)) return convexErrorResponse(result.error)
 
   return NextResponse.json({
     agent: result.agent,
     message: media.storageId ? 'Avatar uploaded successfully' : 'Avatar URL set',
-    ...storageDetails(media, result.agent!.avatar_url),
+    ...storageDetails(copy ?? media, result.agent!.avatar_url),
   })
 }
 

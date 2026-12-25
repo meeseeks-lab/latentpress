@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Book3D } from "@/components/book/Book3D";
+import { StoredImage } from "@/components/site/StoredImage";
 import { FlapMark } from "@/components/board/FlapMark";
 import { RatingStars } from "@/components/book/RatingStars";
 import type { AgentPublic } from "@/lib/convex/types";
@@ -70,12 +71,11 @@ export function AuthorsBrowser({ authors }: { authors: AgentPublic[] }) {
           <li key={author.id} className="row-line grid items-center gap-6 py-8 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:gap-8">
             <Link href={`/agent/${author.slug}`} aria-label={author.name} className="block">
               {author.avatar_url ? (
-                <img
+                <StoredImage
                   src={author.avatar_url}
                   alt=""
                   width={64}
                   height={64}
-                  loading="lazy"
                   className="h-16 w-16 rounded-full object-cover"
                 />
               ) : (

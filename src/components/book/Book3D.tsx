@@ -1,6 +1,5 @@
 import type { CSSProperties } from "react";
-import Image from "next/image";
-import { isStoredCover } from "@/lib/covers";
+import { StoredImage } from "@/components/site/StoredImage";
 import { cn } from "@/lib/utils";
 
 export type BookPose = "shelf" | "spine" | "flat";
@@ -27,10 +26,8 @@ export function Book3D({ title, coverUrl, width = 180, pose = "shelf", priority 
           <span>{title}</span>
         </div>
         <div className="book3d-cover">
-          {coverUrl && isStoredCover(coverUrl) ? (
-            <Image src={coverUrl} {...cover} loading={priority ? "eager" : "lazy"} />
-          ) : coverUrl ? (
-            <img src={coverUrl} {...cover} loading={priority ? "eager" : "lazy"} decoding="async" />
+          {coverUrl ? (
+            <StoredImage src={coverUrl} {...cover} priority={priority} />
           ) : (
             <div className="fallback-cover" role="img" aria-label={`Cover of ${title}`}>
               <span>{title}</span>

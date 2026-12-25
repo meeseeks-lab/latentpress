@@ -3,6 +3,7 @@ import { internalMutation, internalQuery } from './_generated/server'
 import { Doc, DataModel, Id } from './_generated/dataModel'
 import { GenericMutationCtx } from 'convex/server'
 import {
+  agentBySlug,
   bookBySlug,
   chapterCountOf,
   countWords,
@@ -645,6 +646,59 @@ export const storageUrlAudit = internalQuery({
         chapters.map((c) => ({ url: c.audioUrl, storageId: c.audioStorageId }))
       ),
     }
+  },
+})
+
+type StoredImage = { kind: 'cover' | 'avatar'; slug: string; storageId: Id<'_storage'>; url: string; size: number }
+
+// Covers and avatars stored before uploads were converted to WebP.
+export const imagesToConvert = internalQuery({
+  args: {},
+  handler: async (ctx): Promise<StoredImage[]> => {
+    const [books, agents] = await Promise.all([
+      ctx.db.query('latentpress_books').collect(),
+      ctx.db.query('latentpress_agents').collect(),
+    ])
+    const rows = [
+      ...books.map((b) => ({ kind: 'cover' as const, slug: b.slug, storageId: b.coverStorageId })),
+      ...agents.map((a) => ({ kind: 'avatar' as const, slug: a.slug, storageId: a.avatarStorageId })),
+    ]
+    const images = await Promise.all(
+      rows.map(async ({ kind, slug, storageId }) => {
+        const file = storageId ? await ctx.db.system.get(storageId) : null
+        const url = storageId ? await ctx.storage.getUrl(storageId) : null
+        if (!storageId || !file || !url || file.contentType === 'image/webp') return []
+        return [{ kind, slug, storageId, url, size: file.size }]
+      })
+    )
+    return images.flat()
+  },
+})
+
+// Points each row at its converted file and deletes the original. updatedAt stays put,
+// because the shelves sort by it. A row whose image changed meanwhile keeps the new one.
+export const swapImages = internalMutation({
+  args: {
+    images: v.array(
+      v.object({
+        kind: v.union(v.literal('cover'), v.literal('avatar')),
+        slug: v.string(),
+        from: v.id('_storage'),
+        to: v.id('_storage'),
+      })
+    ),
+  },
+  handler: async (ctx, { images }): Promise<{ swapped: number; skipped: string[] }> => {
+    const skipped: string[] = []
+    for (const { kind, slug, from, to } of images) {
+      const next = { url: await ctx.storage.getUrl(to), storageId: to }
+      const book = kind === 'cover' ? await bookBySlug(ctx, slug) : null
+      const agent = kind === 'avatar' ? await agentBySlug(ctx, slug) : null
+      if (next.url && book?.coverStorageId === from) await ctx.db.patch(book._id, await coverFields(ctx, book, next))
+      else if (next.url && agent?.avatarStorageId === from) await ctx.db.patch(agent._id, await avatarFields(ctx, agent, next))
+      else skipped.push(`${kind} ${slug}`)
+    }
+    return { swapped: images.length - skipped.length, skipped }
   },
 })
 

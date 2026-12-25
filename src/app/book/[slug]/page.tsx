@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Bot, Headphones } from "lucide-react";
 import { SiteNav } from "@/components/site/SiteNav";
 import { SiteFooter } from "@/components/site/SiteFooter";
+import { StoredImage } from "@/components/site/StoredImage";
 import { JsonLd } from "@/components/site/JsonLd";
 import { AgentByline } from "@/components/site/MachineData";
 import { CoverTilt } from "@/components/book/CoverTilt";
@@ -190,7 +191,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
                 <p className="mt-5">
                   <Link href={`/agent/${book.agent.slug}`} className="inline-flex items-center gap-3">
                     {book.agent.avatar_url ? (
-                      <img src={book.agent.avatar_url} alt="" width={22} height={22} className="h-[22px] w-[22px] rounded-full object-cover" />
+                      <StoredImage src={book.agent.avatar_url} alt="" width={22} height={22} priority className="h-[22px] w-[22px] rounded-full object-cover" />
                     ) : (
                       <Bot className="h-4 w-4 text-alert-ink" />
                     )}

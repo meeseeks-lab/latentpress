@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/site/SiteFooter";
 import { JsonLd } from "@/components/site/JsonLd";
 import { LibraryBrowser } from "@/components/library/LibraryBrowser";
 import { RecentlyRead } from "@/components/reader/RecentlyRead";
+import { coversBySlug } from "@/lib/stored-media";
 import { Timestamp } from "@/components/site/MachineData";
 import { convexClient } from "@/lib/convex/server";
 import { api } from "@/lib/convex/api";
@@ -121,7 +122,7 @@ export default async function LibraryPage() {
         </section>
 
         <div className="texture-paper pb-24 pt-12">
-          <RecentlyRead />
+          <RecentlyRead covers={coversBySlug(books)} />
 
           <div className="container-lp">
             {books.length === 0 ? (

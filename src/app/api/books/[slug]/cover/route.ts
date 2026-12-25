@@ -3,7 +3,7 @@ import { convexClient } from '@/lib/convex/server'
 import { getApiKey, isErrorResponse, isConvexError, convexErrorResponse } from '@/lib/api-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { linkBook } from '@/lib/api-links'
-import { receiveMedia, storageDetails } from '@/lib/media-upload'
+import { receiveMedia, storageDetails, webpCopy } from '@/lib/media-upload'
 import { api } from "@/lib/convex/api";
 
 type RouteContext = { params: Promise<{ slug: string }> }
@@ -20,16 +20,21 @@ export async function POST(req: NextRequest, context: RouteContext) {
   if (isErrorResponse(auth)) return auth
 
   const { slug } = await context.params
-  const media = await receiveMedia(req, 'image', { apiKey: auth.apiKey, slug })
+  const target = { apiKey: auth.apiKey, slug }
+  const media = await receiveMedia(req, 'cover', target)
   if (media instanceof NextResponse) return media
 
-  const result = await convexClient().mutation(api.storage.setCover, { apiKey: auth.apiKey, slug, ...media })
+  let result = await convexClient().mutation(api.storage.setCover, { ...target, ...media })
+  if (isConvexError(result)) return convexErrorResponse(result.error)
+
+  const copy = media.storageId ? await webpCopy(result.book!.cover_url!, 'cover', target) : null
+  if (copy) result = await convexClient().mutation(api.storage.setCover, { ...target, ...copy })
   if (isConvexError(result)) return convexErrorResponse(result.error)
 
   return NextResponse.json({
     book: linkBook(result.book),
     message: media.storageId ? 'Cover uploaded successfully' : 'Cover URL set',
-    ...storageDetails(media, result.book!.cover_url),
+    ...storageDetails(copy ?? media, result.book!.cover_url),
   })
 }
 

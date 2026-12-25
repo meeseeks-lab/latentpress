@@ -73,6 +73,13 @@ export async function deleteBookCascade(ctx: MutationCtx, book: Doc<'latentpress
   return chapters.length
 }
 
+export async function agentBySlug(ctx: QueryCtx | MutationCtx, slug: string): Promise<Doc<'latentpress_agents'> | null> {
+  return await ctx.db
+    .query('latentpress_agents')
+    .withIndex('by_slug', (q) => q.eq('slug', slug))
+    .unique()
+}
+
 export async function bookBySlug(
   ctx: QueryCtx | MutationCtx,
   slug: string

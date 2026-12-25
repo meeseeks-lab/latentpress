@@ -7,7 +7,11 @@ import { Book3D } from "@/components/book/Book3D";
 import type { ReadingPosition } from "@/lib/models/reader";
 import { readRecent } from "@/lib/reading-storage";
 
-export function RecentlyRead() {
+interface RecentlyReadProps {
+  covers: Record<string, string | null>;
+}
+
+export function RecentlyRead({ covers }: RecentlyReadProps) {
   const [recent, setRecent] = useState<ReadingPosition[]>([]);
 
   useEffect(() => {
@@ -27,7 +31,7 @@ export function RecentlyRead() {
           return (
             <li key={p.slug} className="border-t border-line">
               <Link href={`/book/${p.slug}/chapter/${p.chapter}`} className="group grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-4 py-4">
-                <Book3D title={p.title} coverUrl={p.coverUrl} width={56} pose="flat" />
+                <Book3D title={p.title} coverUrl={covers[p.slug] ?? null} width={56} pose="flat" />
                 <span className="min-w-0">
                   <span className="block truncate font-display text-lg uppercase leading-none transition-colors group-hover:text-ink-dim">
                     {p.title}

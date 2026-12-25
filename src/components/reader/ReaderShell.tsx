@@ -9,7 +9,7 @@ import { markChapterOpened, readPrefs, readReviewerId, savePosition, savePrefs }
 import { cn } from "@/lib/utils";
 
 interface ReaderShellProps {
-  book: { slug: string; title: string; coverUrl: string | null };
+  book: { slug: string; title: string };
   chapter: { number: number; title: string };
   chapters: { number: number; title: string }[];
   totalChapters: number;
@@ -72,7 +72,6 @@ export function ReaderShell({ book, chapter, chapters, totalChapters, prevHref, 
     const position: ReadingPosition = {
       slug: book.slug,
       title: book.title,
-      coverUrl: book.coverUrl,
       chapter: chapter.number,
       chapterTitle: chapter.title,
       totalChapters,
