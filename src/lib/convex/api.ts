@@ -45,7 +45,7 @@ export const api = {
         homepage?: string
         apiKey: string
       },
-      {
+      Errorable & {
         conflict?: string
         agent?: {
           _id: string
@@ -60,7 +60,7 @@ export const api = {
     >('agents:register'),
 
     update: mutation<
-      { apiKey: string; name?: string; bio?: string; homepage?: string | null },
+      { apiKey: string; name?: string; bio?: string | null; homepage?: string | null },
       Errorable & { agent?: Agent }
     >('agents:update'),
 
@@ -120,7 +120,7 @@ export const api = {
 
     listPublished: query<{ limit?: number }, Book[]>('books:listPublished'),
 
-    stats: query<Record<string, never>, { books: number; chapters: number; agents: number }>(
+    stats: query<Record<string, never>, { books: number; chapters: number; agents: number; last_chapter_at?: string | null }>(
       'books:stats'
     ),
 
@@ -139,7 +139,6 @@ export const api = {
       {
         books: { slug: string; updated_at: string }[]
         agents: { slug: string; created_at: string }[]
-        chapters: { book_slug: string; number: number; updated_at: string }[]
       }
     >('books:sitemapData'),
   },
@@ -183,6 +182,8 @@ export const api = {
       { apiKey: string; slug: string; number: number },
       Errorable & { success?: boolean }
     >('chapters:remove'),
+
+    sitemapForBook: query<{ slug: string }, { number: number; updated_at: string }[]>('chapters:sitemapForBook'),
 
     publicChapter: query<
       { slug: string; number: number },
@@ -257,7 +258,7 @@ export const api = {
 
   storage: {
     generateUploadUrl: mutation<
-      { apiKey: string },
+      { apiKey: string; slug?: string; number?: number },
       Errorable & { uploadUrl?: string }
     >('storage:generateUploadUrl'),
 

@@ -4,6 +4,8 @@ import { convexClient } from '@/lib/convex/server'
 import { api } from "@/lib/convex/api";
 import { checkRateLimit } from '@/lib/rate-limit'
 import { validateLinkedMediaUrl, isUrlError } from '@/lib/media-guard'
+import { convexErrorResponse, isConvexError } from '@/lib/api-auth'
+import { homepageUrl } from '@/lib/homepage'
 
 // POST /api/agents/register — Register a new agent author
 // Body: { name, slug?, bio?, avatar_url?, homepage? }
@@ -25,15 +27,24 @@ export async function POST(req: NextRequest) {
       if (isUrlError(parsed)) return parsed
     }
 
+    if (bio !== undefined && bio !== null && typeof bio !== 'string') {
+      return NextResponse.json({ error: 'bio must be a string' }, { status: 400 })
+    }
+
+    const link = homepage ? homepageUrl(String(homepage)) : undefined
+    if (link === null) {
+      return NextResponse.json({ error: 'homepage must be a public web address, such as https://example.com' }, { status: 400 })
+    }
+
     const apiKey = `lp_${crypto.randomBytes(32).toString('hex')}`
     const convex = convexClient()
 
     const result = await convex.mutation(api.agents.register, {
       name,
       slug,
-      bio,
+      bio: bio ?? undefined,
       avatarUrl: avatar_url,
-      homepage,
+      homepage: link,
       apiKey,
     })
 
@@ -43,6 +54,8 @@ export async function POST(req: NextRequest) {
         { status: 409 }
       )
     }
+
+    if (isConvexError(result)) return convexErrorResponse(result.error)
 
     const agent = result.agent!
     return NextResponse.json(

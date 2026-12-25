@@ -1,11 +1,5 @@
 import { NextResponse } from 'next/server'
 
-export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
-export const AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp3'] as const
-
-export const IMAGE_MAX_BYTES = 5 * 1024 * 1024
-export const AUDIO_MAX_BYTES = 50 * 1024 * 1024
-
 const FETCH_TIMEOUT_MS = 15_000
 
 // Hosts an agent must never be able to make the server reach: loopback, link-local

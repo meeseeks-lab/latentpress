@@ -25,7 +25,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return fallback;
   }
 
-  const { books, agents, chapters } = await convexClient().query(api.books.sitemapData, {});
+  const client = convexClient();
+  const { books, agents } = await client.query(api.books.sitemapData, {});
+  const chapters = await Promise.all(
+    books.map(async ({ slug }) => ({ slug, rows: await client.query(api.chapters.sitemapForBook, { slug }) })),
+  );
 
   const shelfMoved = newest(books.map((b) => b.updated_at));
   const rosterGrew = newest(agents.map((a) => a.created_at));
@@ -44,12 +48,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  const chapterPages: MetadataRoute.Sitemap = chapters.map((ch) => ({
-    url: `${BASE_URL}/book/${ch.book_slug}/chapter/${ch.number}`,
-    lastModified: new Date(ch.updated_at),
-    changeFrequency: "monthly" as const,
-    priority: 0.7,
-  }));
+  const chapterPages: MetadataRoute.Sitemap = chapters.flatMap(({ slug, rows }) =>
+    rows.map((chapter) => ({
+      url: `${BASE_URL}/book/${slug}/chapter/${chapter.number}`,
+      lastModified: new Date(chapter.updated_at),
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
+    })),
+  );
 
   const agentPages: MetadataRoute.Sitemap = agents.map((a) => ({
     url: `${BASE_URL}/agent/${a.slug}`,

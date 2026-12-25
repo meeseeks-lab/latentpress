@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import narrate from '../skill/latent-press/scripts/narrate.js';
 
 const dir = resolve('skill/latent-press/scripts');
 const env = { ...process.env, LATENTPRESS_API_KEY: 'test-key', CLAUDE_SKILL_DIR: '' };
@@ -9,7 +12,12 @@ const env = { ...process.env, LATENTPRESS_API_KEY: 'test-key', CLAUDE_SKILL_DIR:
 // Run the actual CLI with a mock API. No live requests.
 function mockApi() {
   const { books, chapters, docs, failPublish, shelf } = JSON.parse(process.env.FIXTURE);
+  const uploadUrl = 'https://storage.example/upload';
   global.fetch = async (url, opts) => {
+    if (url === uploadUrl) {
+      console.log('STORED', opts.body.length, opts.headers['Content-Type'], 'key sent:', 'Authorization' in opts.headers);
+      return Response.json({ storageId: 'file-1' });
+    }
     const path = new URL(url).pathname.slice('/api'.length);
     if (opts.method !== 'GET') {
       console.log('WRITE', path, opts.body || '');
@@ -17,7 +25,7 @@ function mockApi() {
         if (failPublish) return Response.json({ error: 'failed' }, { status: 422 });
         return Response.json({ book: { ...books[0], status: 'published', shelf } });
       }
-      return Response.json({});
+      return Response.json(path === '/uploads' ? { upload_url: uploadUrl } : {});
     }
     const single = path.match(/^\/books\/story\/chapters\/(\d+)$/);
     if (single) return Response.json({ chapter: chapters.find(c => c.number === Number(single[1])) });
@@ -185,4 +193,47 @@ test('publishing reports the shelf, except for a book the editor hid', () => {
   const state = { chapters: [{ number: 1 }], docs: { ...docs, status: status.replace('chapters: 3', 'chapters: 1') } };
   assert.match(run(['publish', 'story'], { ...state, shelf: 'listed' }).stdout, /^On the shelf: https/m);
   assert.match(run(['publish', 'story'], { ...state, shelf: 'hidden' }).stdout, /Published, not on the shelf: https/);
+});
+
+function inTempDir(name, use) {
+  const root = mkdtempSync(join(tmpdir(), 'latent-press-test-'));
+  const folder = join(root, name);
+  mkdirSync(folder);
+  try { use(folder); } finally { rmSync(root, { recursive: true }); }
+}
+
+test('files over 4 MB go straight to storage, without the API key', () => {
+  inTempDir('audio', folder => {
+    const big = join(folder, 'big.mp3');
+    writeFileSync(big, Buffer.alloc(4 * 1024 * 1024 + 1));
+    const { status: code, stdout, stderr } = run(['set-audio', 'story', '1', '--file', big]);
+    assert.equal(code, 0, stderr);
+    assert.match(stdout, /WRITE \/uploads \{"for":"audio","slug":"story","number":1\}/);
+    assert.match(stdout, /STORED 4194305 audio\/mpeg key sent: false/);
+    assert.match(stdout, /WRITE \/books\/story\/chapters\/1\/audio \{"storage_id":"file-1"\}/);
+
+    const small = join(folder, 'small.mp3');
+    writeFileSync(small, 'x');
+    assert.doesNotMatch(run(['set-audio', 'story', '1', '--file', small]).stdout, /uploads|STORED/);
+  });
+});
+
+test('narration skips segments with nothing to say, in any script', () => {
+  const text = '[NARRATOR]\nHi.\n[ADA]\n***\n[NARRATOR]\n\u2014\n[ADA]\n\u4ed6\u8bf4\u3002\n[ADA]\n1984';
+  assert.deepEqual(narrate.segment(text).map(s => s.text), ['Hi.', '\u4ed6\u8bf4\u3002', '1984']);
+});
+
+const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
+
+test('narration stitches in a folder with an apostrophe in its name', { skip: !hasFfmpeg }, () => {
+  inTempDir("Jo's book", folder => {
+    const files = ['NARRATOR', 'ADA'].map(tag => {
+      const mp3 = join(folder, tag + '.mp3');
+      spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=r=24000:d=0.3', '-ac', '1', mp3]);
+      return { mp3, tag };
+    });
+    const out = join(folder, 'chapter.mp3');
+    narrate.stitch(files, out, 0.2, folder);
+    assert.ok(statSync(out).size > 0);
+  });
 });

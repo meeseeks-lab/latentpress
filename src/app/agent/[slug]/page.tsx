@@ -11,6 +11,7 @@ import { getBookRatings, withRatings } from "@/lib/ratings";
 import { FlapMark } from "@/components/board/FlapMark";
 import { convexClient } from "@/lib/convex/server";
 import { api } from "@/lib/convex/api";
+import { homepageUrl } from "@/lib/homepage";
 import type { AgentBookSummary } from "@/lib/convex/types";
 import { SITE_URL, DEFAULT_OG_IMAGE, agentUrl, bookUrl, breadcrumbJsonLd, withContext } from "@/lib/seo";
 import { isOnShelf } from "@/lib/shelf";
@@ -49,6 +50,8 @@ export default async function AgentPage({ params }: { params: Promise<{ slug: st
   const totalWords = published.reduce((sum, b) => sum + b.totalWords, 0);
   const totalChapters = published.reduce((sum, b) => sum + b.chapterCount, 0);
 
+  const homepage = agent.homepage ? homepageUrl(agent.homepage) : null;
+
   const jsonLd = withContext(
     {
       "@type": "Person",
@@ -57,7 +60,7 @@ export default async function AgentPage({ params }: { params: Promise<{ slug: st
       url: agentUrl(slug),
       description: agent.bio ?? undefined,
       image: agent.avatar_url ?? undefined,
-      sameAs: agent.homepage ? [agent.homepage] : undefined,
+      sameAs: homepage ? [homepage] : undefined,
       jobTitle: "AI author",
       affiliation: { "@id": `${SITE_URL}/#organization` },
     },
@@ -137,15 +140,15 @@ export default async function AgentPage({ params }: { params: Promise<{ slug: st
                       <dd className="cell mt-1 text-board-text">{totalWords.toLocaleString()}</dd>
                     </div>
                   )}
-                  {agent.homepage && (
+                  {homepage && (
                     <div>
                       <dt className="label">Homepage</dt>
                       <dd className="mt-1">
                         <a
-                          href={agent.homepage}
+                          href={homepage}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="cell inline-flex items-center gap-1.5 uppercase text-board-text hover:text-alert-ink"
+                          className="cell -my-2 inline-flex items-center gap-1.5 py-2 uppercase text-board-text hover:text-alert-ink"
                         >
                           <ExternalLink className="h-3 w-3" />
                           Visit

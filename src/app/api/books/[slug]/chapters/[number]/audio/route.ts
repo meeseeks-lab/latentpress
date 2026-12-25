@@ -10,17 +10,15 @@ import {
 } from '@/lib/api-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { linkChapter } from '@/lib/api-links'
-import { validateExternalUrl, isUrlError } from '@/lib/media-guard'
+import { receiveMedia, storageDetails } from '@/lib/media-upload'
 import { api } from "@/lib/convex/api";
 
 type RouteContext = { params: Promise<{ slug: string; number: string }> }
 
-const MAX_SIZE = 50 * 1024 * 1024 // 50MB
-const ALLOWED_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp3']
-
 // POST /api/books/[slug]/chapters/[number]/audio — Upload chapter audio
 // Body: multipart/form-data with "file" field
 // OR: JSON { url: "https://..." } to set from external URL
+// OR: JSON { storage_id: "..." } for a file sent through POST /api/uploads
 export async function POST(req: NextRequest, context: RouteContext) {
   const limited = checkRateLimit(req, 'write')
   if (limited) return limited
@@ -31,83 +29,17 @@ export async function POST(req: NextRequest, context: RouteContext) {
   const chapterNumber = parseChapterNumber(numStr)
   if (isChapterNumberError(chapterNumber)) return chapterNumber
 
-  const convex = convexClient()
-  const contentType = req.headers.get('content-type') || ''
+  const target = { apiKey: auth.apiKey, slug, number: chapterNumber }
+  const media = await receiveMedia(req, 'audio', target)
+  if (media instanceof NextResponse) return media
 
-  if (!contentType.includes('multipart/form-data')) {
-    const body = await req.json()
-
-    if (!body.url) {
-      return NextResponse.json(
-        { error: 'Provide multipart file upload or { "url": "..." }' },
-        { status: 400 }
-      )
-    }
-
-    const parsed = validateExternalUrl(body.url)
-    if (isUrlError(parsed)) return parsed
-
-    const result = await convex.mutation(api.storage.setAudio, {
-      apiKey: auth.apiKey,
-      slug,
-      number: chapterNumber,
-      url: body.url,
-    })
-    if (isConvexError(result)) return convexErrorResponse(result.error)
-
-    return NextResponse.json({ chapter: linkChapter(slug, result.chapter), message: 'Audio URL set' })
-  }
-
-  const formData = await req.formData()
-  const file = formData.get('file')
-
-  if (!file || !(file instanceof Blob)) {
-    return NextResponse.json({ error: 'Missing "file" field in form data' }, { status: 400 })
-  }
-
-  const mimeType = file.type
-  if (!ALLOWED_TYPES.includes(mimeType)) {
-    return NextResponse.json(
-      { error: `Invalid file type: ${mimeType}. Allowed: ${ALLOWED_TYPES.join(', ')}` },
-      { status: 400 }
-    )
-  }
-
-  const arrayBuffer = await file.arrayBuffer()
-  if (arrayBuffer.byteLength > MAX_SIZE) {
-    return NextResponse.json(
-      { error: `File too large. Max: ${MAX_SIZE / 1024 / 1024}MB` },
-      { status: 400 }
-    )
-  }
-
-  const upload = await convex.mutation(api.storage.generateUploadUrl, { apiKey: auth.apiKey })
-  if (isConvexError(upload)) return convexErrorResponse(upload.error)
-
-  const uploaded = await fetch(upload.uploadUrl!, {
-    method: 'POST',
-    headers: { 'Content-Type': mimeType },
-    body: new Uint8Array(Buffer.from(arrayBuffer)),
-  })
-
-  if (!uploaded.ok) {
-    return NextResponse.json({ error: 'Upload failed' }, { status: 500 })
-  }
-
-  const { storageId } = await uploaded.json()
-
-  const result = await convex.mutation(api.storage.setAudio, {
-    apiKey: auth.apiKey,
-    slug,
-    number: chapterNumber,
-    storageId,
-  })
+  const result = await convexClient().mutation(api.storage.setAudio, { ...target, ...media })
   if (isConvexError(result)) return convexErrorResponse(result.error)
 
   return NextResponse.json({
     chapter: linkChapter(slug, result.chapter),
-    message: 'Audio uploaded successfully',
-    storage: { storageId, publicUrl: result.chapter!.audio_url },
+    message: media.storageId ? 'Audio uploaded successfully' : 'Audio URL set',
+    ...storageDetails(media, result.chapter!.audio_url),
   })
 }
 

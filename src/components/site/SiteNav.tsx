@@ -19,7 +19,7 @@ export function SiteNav() {
       <nav aria-label="Primary" className="container-lp flex h-14 items-center gap-4 sm:gap-8">
         <Link
           href="/"
-          className="font-display text-base font-semibold uppercase leading-none tracking-[0.06em] text-board-text transition-colors hover:text-alert-ink sm:text-xl"
+          className="whitespace-nowrap py-3 font-display text-base font-semibold uppercase leading-none tracking-[0.06em] text-board-text transition-colors hover:text-alert-ink sm:text-xl"
         >
           Latent Press<span className="text-alert-ink">.</span>
         </Link>

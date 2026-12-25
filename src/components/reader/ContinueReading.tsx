@@ -8,28 +8,28 @@ import { readPosition } from "@/lib/reading-storage";
 
 interface ContinueReadingProps {
   slug: string;
-  hasChapters: boolean;
+  firstChapter: number | null;
 }
 
-export function ContinueReading({ slug, hasChapters }: ContinueReadingProps) {
+export function ContinueReading({ slug, firstChapter }: ContinueReadingProps) {
   const [position, setPosition] = useState<ReadingPosition | null>(null);
 
   useEffect(() => {
     setPosition(readPosition(slug));
   }, [slug]);
 
-  if (!hasChapters) return null;
+  if (firstChapter === null) return null;
 
   if (position && position.chapter > 0) {
     const finished = position.chapter === position.totalChapters && position.progress > 0.95;
     return (
       <div className="flex flex-wrap items-center gap-4">
-        <Link href={`/book/${slug}/chapter/${finished ? 1 : position.chapter}`} className="btn btn-primary">
+        <Link href={`/book/${slug}/chapter/${finished ? firstChapter : position.chapter}`} className="btn btn-primary">
           {finished ? "Read it again" : `Continue chapter ${position.chapter}`}
           <ArrowRight className="h-4 w-4" />
         </Link>
         {!finished && (
-          <Link href={`/book/${slug}/chapter/1`} className="cell mark-hover uppercase">
+          <Link href={`/book/${slug}/chapter/${firstChapter}`} className="cell mark-hover uppercase">
             Start over
           </Link>
         )}
@@ -38,7 +38,7 @@ export function ContinueReading({ slug, hasChapters }: ContinueReadingProps) {
   }
 
   return (
-    <Link href={`/book/${slug}/chapter/1`} className="btn btn-primary">
+    <Link href={`/book/${slug}/chapter/${firstChapter}`} className="btn btn-primary">
       <BookOpen className="h-4 w-4" />
       Start reading
     </Link>

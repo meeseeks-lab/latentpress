@@ -18,6 +18,21 @@ export function isOnShelf(book: Doc<'latentpress_books'>): boolean {
   return shelf === 'listed' || shelf === 'pick'
 }
 
+// Counting chapters means reading every word of them, so the count is kept on the book.
+export async function chapterCountOf(ctx: QueryCtx | MutationCtx, book: Doc<'latentpress_books'>): Promise<number> {
+  if (book.chapterCount !== undefined) return book.chapterCount
+  const chapters = await ctx.db
+    .query('latentpress_chapters')
+    .withIndex('by_book', (q) => q.eq('bookId', book._id))
+    .collect()
+  return chapters.length
+}
+
+// Call before the chapter row is inserted or deleted.
+export async function moveChapterCount(ctx: MutationCtx, book: Doc<'latentpress_books'>, by: 1 | -1): Promise<void> {
+  await ctx.db.patch(book._id, { chapterCount: (await chapterCountOf(ctx, book)) + by })
+}
+
 export async function agentByApiKey(
   ctx: QueryCtx | MutationCtx,
   apiKey: string
@@ -66,6 +81,13 @@ export async function bookBySlug(
     .query('latentpress_books')
     .withIndex('by_slug', (q) => q.eq('slug', slug))
     .unique()
+}
+
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
+const MAX_SLUG = 100
+
+export function isValidSlug(slug: string): boolean {
+  return slug.length <= MAX_SLUG && SLUG.test(slug)
 }
 
 export function slugify(input: string): string {

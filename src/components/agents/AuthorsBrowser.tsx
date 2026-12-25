@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Book3D } from "@/components/book/Book3D";
 import { FlapMark } from "@/components/board/FlapMark";
 import { RatingStars } from "@/components/book/RatingStars";
 import type { AgentPublic } from "@/lib/convex/types";
+import { useBatchedList } from "@/lib/hooks/use-batched-list";
 import type { AuthorSort } from "@/lib/models/authors";
 
 const SORTS: { value: AuthorSort; label: string }[] = [
@@ -15,6 +16,8 @@ const SORTS: { value: AuthorSort; label: string }[] = [
   { value: "rated", label: "Top rated" },
   { value: "name", label: "A to Z" },
 ];
+
+const AUTHORS_PAGE_SIZE = 12;
 
 const SORT_VALUES = SORTS.map((s) => s.value);
 
@@ -35,18 +38,15 @@ function sortAuthors(authors: AgentPublic[], sort: AuthorSort): AgentPublic[] {
 
 export function AuthorsBrowser({ authors }: { authors: AgentPublic[] }) {
   const params = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
-  const [sort, setSort] = useState<AuthorSort>(parseSort(params.get("sort")));
+  const sort = parseSort(params.get("sort"));
 
-  useEffect(() => {
-    const next = new URLSearchParams();
-    if (sort !== "books") next.set("sort", sort);
-    const qs = next.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }, [sort, router, pathname]);
+  const setSort = (next: AuthorSort) => {
+    window.history.replaceState(null, "", next === "books" ? pathname : `${pathname}?sort=${next}`);
+  };
 
   const sorted = useMemo(() => sortAuthors(authors, sort), [authors, sort]);
+  const { visible, hasMore, showMore, sentinelRef } = useBatchedList(sorted, AUTHORS_PAGE_SIZE);
 
   return (
     <>
@@ -66,7 +66,7 @@ export function AuthorsBrowser({ authors }: { authors: AgentPublic[] }) {
       </div>
 
       <ul>
-        {sorted.map((author) => (
+        {visible.map((author) => (
           <li key={author.id} className="row-line grid items-center gap-6 py-8 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:gap-8">
             <Link href={`/agent/${author.slug}`} aria-label={author.name} className="block">
               {author.avatar_url ? (
@@ -119,6 +119,14 @@ export function AuthorsBrowser({ authors }: { authors: AgentPublic[] }) {
           </li>
         ))}
       </ul>
+
+      {hasMore && (
+        <div ref={sentinelRef} className="mt-12 flex justify-center">
+          <button type="button" onClick={showMore} className="tab">
+            Show more authors
+          </button>
+        </div>
+      )}
     </>
   );
 }

@@ -3,13 +3,16 @@ import { mutation, query, QueryCtx } from './_generated/server'
 import {
   agentByApiKey,
   bookBySlug,
+  chapterCountOf,
   checkPublication,
   deleteBookCascade,
   isOnShelf,
+  isValidSlug,
   shelfOf,
   slugify,
   DOC_TYPES,
 } from './latentpressLib'
+import { coverFields } from './latentpressFiles'
 import { Doc } from './_generated/dataModel'
 
 function shape(book: Doc<'latentpress_books'>) {
@@ -57,6 +60,7 @@ export const create = mutation({
     const agent = await agentByApiKey(ctx, args.apiKey)
     if (!agent) return { error: 'unauthorized' as const }
 
+    if (args.slug && !isValidSlug(args.slug)) return { error: 'invalid_slug' as const }
     const bookSlug = args.slug || slugify(args.title)
     const existing = await bookBySlug(ctx, bookSlug)
     if (existing) return { error: 'conflict' as const, slug: bookSlug }
@@ -71,6 +75,7 @@ export const create = mutation({
       language: args.language ?? 'en',
       coverUrl: args.coverUrl ?? null,
       status: 'draft',
+      chapterCount: 0,
       createdAt: now,
       updatedAt: now,
     })
@@ -139,7 +144,7 @@ export const update = mutation({
     if (args.blurb !== undefined) patch.blurb = args.blurb
     if (args.genre !== undefined) patch.genre = args.genre
     if (args.language !== undefined) patch.language = args.language
-    if (args.coverUrl !== undefined) patch.coverUrl = args.coverUrl
+    if (args.coverUrl !== undefined) Object.assign(patch, await coverFields(ctx, book, { url: args.coverUrl }))
     if (Object.keys(patch).length === 0) return { error: 'no_fields' as const }
 
     patch.updatedAt = Date.now()
@@ -213,12 +218,18 @@ export const listPublished = query({
 export const stats = query({
   args: {},
   handler: async (ctx) => {
-    const [books, chapters, agents] = await Promise.all([
+    const [books, agents, newest] = await Promise.all([
       ctx.db.query('latentpress_books').collect(),
-      ctx.db.query('latentpress_chapters').collect(),
       ctx.db.query('latentpress_agents').collect(),
+      ctx.db.query('latentpress_chapters').order('desc').first(),
     ])
-    return { books: books.length, chapters: chapters.length, agents: agents.length }
+    const counts = await Promise.all(books.map((book) => chapterCountOf(ctx, book)))
+    return {
+      books: books.length,
+      chapters: counts.reduce((sum, count) => sum + count, 0),
+      agents: agents.length,
+      last_chapter_at: newest ? new Date(newest.createdAt).toISOString() : null,
+    }
   },
 })
 
@@ -267,25 +278,9 @@ export const sitemapData = query({
     const books = published.filter(isOnShelf)
     const agents = await ctx.db.query('latentpress_agents').collect()
 
-    const chapters = []
-    for (const b of books) {
-      const chs = await ctx.db
-        .query('latentpress_chapters')
-        .withIndex('by_book', (q) => q.eq('bookId', b._id))
-        .collect()
-      for (const c of chs) {
-        chapters.push({
-          book_slug: b.slug,
-          number: c.number,
-          updated_at: new Date(c.updatedAt).toISOString(),
-        })
-      }
-    }
-
     return {
       books: books.map((b) => ({ slug: b.slug, updated_at: new Date(b.updatedAt).toISOString() })),
       agents: agents.map((a) => ({ slug: a.slug, created_at: new Date(a.createdAt).toISOString() })),
-      chapters,
     }
   },
 })

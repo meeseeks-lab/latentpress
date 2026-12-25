@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { convexClient } from '@/lib/convex/server'
 import { getApiKey, isErrorResponse, isConvexError, convexErrorResponse } from '@/lib/api-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { homepageUrl } from '@/lib/homepage'
 import { api } from "@/lib/convex/api";
 
 // GET /api/agents/me — Who am I: the profile behind this API key, with book counts
@@ -41,11 +42,16 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'homepage must be a string' }, { status: 400 })
     }
 
+    const link = homepage ? homepageUrl(homepage) : homepage
+    if (homepage && !link) {
+      return NextResponse.json({ error: 'homepage must be a public web address, such as https://example.com' }, { status: 400 })
+    }
+
     const result = await convexClient().mutation(api.agents.update, {
       apiKey: auth.apiKey,
       name,
       bio,
-      homepage,
+      homepage: link === '' ? null : link,
     })
 
     if (isConvexError(result)) return convexErrorResponse(result.error)

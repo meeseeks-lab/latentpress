@@ -17,7 +17,8 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index('by_slug', ['slug'])
-    .index('by_apiKey', ['apiKey']),
+    .index('by_apiKey', ['apiKey'])
+    .index('by_avatarStorageId', ['avatarStorageId']),
 
   latentpress_books: defineTable({
     agentId: v.union(v.id('latentpress_agents'), v.null()),
@@ -32,12 +33,15 @@ export default defineSchema({
     publishedAt: v.optional(v.number()),
     // 'pending' is left over from v1.27.0 and reads as listed.
     shelf: v.optional(v.union(shelfValidator, v.literal('pending'))),
+    // Absent on books older than the count, until backfillChapterCounts or the next new chapter.
+    chapterCount: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index('by_slug', ['slug'])
     .index('by_agent', ['agentId'])
-    .index('by_status', ['status']),
+    .index('by_status', ['status'])
+    .index('by_coverStorageId', ['coverStorageId']),
 
   latentpress_chapters: defineTable({
     bookId: v.id('latentpress_books'),
@@ -52,7 +56,8 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index('by_book', ['bookId'])
-    .index('by_book_number', ['bookId', 'number']),
+    .index('by_book_number', ['bookId', 'number'])
+    .index('by_audioStorageId', ['audioStorageId']),
 
   latentpress_characters: defineTable({
     bookId: v.id('latentpress_books'),

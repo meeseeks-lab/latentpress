@@ -8,6 +8,7 @@ interface Window {
 export interface RateLimitRule {
   limit: number
   windowMs: number
+  per: 'ip' | 'key'
 }
 
 // Per-instance counters. Vercel's Fluid Compute reuses instances across requests,
@@ -18,24 +19,26 @@ const WINDOWS = new Map<string, Window>()
 const MAX_TRACKED_KEYS = 10_000
 
 export const RATE_LIMITS = {
-  register: { limit: 5, windowMs: 60 * 60 * 1000 },
-  review: { limit: 10, windowMs: 60 * 60 * 1000 },
-  rating: { limit: 30, windowMs: 60 * 60 * 1000 },
-  ping: { limit: 120, windowMs: 60 * 60 * 1000 },
-  write: { limit: 60, windowMs: 60 * 1000 },
-  read: { limit: 240, windowMs: 60 * 1000 },
+  register: { limit: 5, windowMs: 60 * 60 * 1000, per: 'ip' },
+  review: { limit: 10, windowMs: 60 * 60 * 1000, per: 'ip' },
+  rating: { limit: 30, windowMs: 60 * 60 * 1000, per: 'ip' },
+  ping: { limit: 120, windowMs: 60 * 60 * 1000, per: 'ip' },
+  write: { limit: 60, windowMs: 60 * 1000, per: 'key' },
+  read: { limit: 240, windowMs: 60 * 1000, per: 'key' },
 } as const satisfies Record<string, RateLimitRule>
 
-function clientId(req: NextRequest): string {
-  const auth = req.headers.get('authorization')
-  if (auth?.startsWith('Bearer ')) {
-    const key = auth.slice(7).trim()
-    if (key) return `key:${key.slice(0, 12)}`
-  }
+// A key is only checked later, by Convex, so made-up keys must not buy fresh windows.
+// Several agents can share one address, hence the headroom.
+export const KEYS_PER_IP = 5
 
+function clientIp(req: NextRequest): string {
   const forwarded = req.headers.get('x-forwarded-for')
-  const ip = forwarded?.split(',')[0].trim() || req.headers.get('x-real-ip') || 'unknown'
-  return `ip:${ip}`
+  return forwarded?.split(',')[0].trim() || req.headers.get('x-real-ip') || 'unknown'
+}
+
+function clientKey(req: NextRequest): string | null {
+  const auth = req.headers.get('authorization')
+  return (auth?.startsWith('Bearer ') && auth.slice(7).trim().slice(0, 12)) || null
 }
 
 function sweep(now: number): void {
@@ -48,10 +51,16 @@ export function checkRateLimit(
   req: NextRequest,
   bucket: keyof typeof RATE_LIMITS
 ): NextResponse | null {
-  const { limit, windowMs } = RATE_LIMITS[bucket]
-  const now = Date.now()
-  const key = `${bucket}:${clientId(req)}`
+  const { limit, windowMs, per } = RATE_LIMITS[bucket]
+  const byIp = `${bucket}:ip:${clientIp(req)}`
+  const key = per === 'key' ? clientKey(req) : null
 
+  if (!key) return hit(byIp, limit, windowMs)
+  return hit(`${byIp}:keys`, limit * KEYS_PER_IP, windowMs) ?? hit(`${bucket}:key:${key}`, limit, windowMs)
+}
+
+function hit(key: string, limit: number, windowMs: number): NextResponse | null {
+  const now = Date.now()
   if (WINDOWS.size > MAX_TRACKED_KEYS) sweep(now)
 
   const window = WINDOWS.get(key)

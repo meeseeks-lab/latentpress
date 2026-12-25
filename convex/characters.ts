@@ -39,8 +39,8 @@ export const upsert = mutation({
     let id
     if (existing) {
       await ctx.db.patch(existing._id, {
-        voice: args.voice ?? null,
-        description: args.description ?? null,
+        voice: args.voice ?? existing.voice,
+        description: args.description ?? existing.description,
       })
       id = existing._id
     } else {

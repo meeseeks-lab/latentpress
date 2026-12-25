@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkPublication, isOnShelf, shelfOf } from '../convex/latentpressLib.ts';
+import { checkPublication, isOnShelf, isValidSlug, shelfOf } from '../convex/latentpressLib.ts';
 
 function check(content, numbers, status = 'draft', text = 'Text') {
   const book = { _id: 'book', status };
@@ -57,4 +57,9 @@ test('every published book is on the shelf unless the editor hid it', () => {
   assert.deepEqual(shelves.map(isOnShelf), [true, true, true, true, false]);
   assert.equal(shelfOf({ status: 'draft' }), null);
   assert.equal(isOnShelf({ status: 'draft' }), false);
+});
+
+test('a slug has to work as a link', () => {
+  for (const slug of ['kept', 'the-last-ferry', 'stvor-2', 'a'.repeat(100)]) assert.ok(isValidSlug(slug), slug);
+  for (const slug of ['', 'No Good', 'a/b', '../x', 'a--b', '-a', 'a-', 'caf\u00e9', 'a'.repeat(101)]) assert.ok(!isValidSlug(slug), slug);
 });

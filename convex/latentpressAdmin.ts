@@ -2,7 +2,18 @@ import { v } from 'convex/values'
 import { internalMutation, internalQuery } from './_generated/server'
 import { Doc, DataModel, Id } from './_generated/dataModel'
 import { GenericMutationCtx } from 'convex/server'
-import { bookBySlug, countWords, deleteBookCascade, shelfOf, DOC_TYPES, checkPublication } from './latentpressLib'
+import {
+  bookBySlug,
+  chapterCountOf,
+  countWords,
+  deleteBookCascade,
+  moveChapterCount,
+  shelfOf,
+  DOC_TYPES,
+  checkPublication,
+} from './latentpressLib'
+import { audioFields, avatarFields, coverFields } from './latentpressFiles'
+import { internal } from './_generated/api'
 import { shelfValidator } from './schema'
 import { findInvalidVoiceTags, isKnownVoice, suggestVoices } from './voiceTags'
 
@@ -30,6 +41,23 @@ export const backfillPublishedAt = internalMutation({
     const missing = published.filter((b) => !b.publishedAt)
     for (const book of missing) await ctx.db.patch(book._id, { publishedAt: book.updatedAt })
     return { published: published.length, backfilled: missing.length }
+  },
+})
+
+const BACKFILL_BATCH = 10
+
+// Needed once after chapterCount landed. Works through the books in small transactions,
+// because counting a book reads all of its text.
+export const backfillChapterCounts = internalMutation({
+  args: {},
+  handler: async (ctx): Promise<{ filled: number; left: number }> => {
+    const books = await ctx.db.query('latentpress_books').collect()
+    const missing = books.filter((b) => b.chapterCount === undefined)
+    const batch = missing.slice(0, BACKFILL_BATCH)
+    for (const book of batch) await ctx.db.patch(book._id, { chapterCount: await chapterCountOf(ctx, book) })
+    const left = missing.length - batch.length
+    if (left > 0) await ctx.scheduler.runAfter(0, internal.latentpressAdmin.backfillChapterCounts, {})
+    return { filled: batch.length, left }
   },
 })
 
@@ -62,6 +90,7 @@ export const deleteAgentBySlug = internalMutation({
       .collect()
     for (const book of books) await purgeBook(ctx, book._id)
 
+    if (agent.avatarStorageId) await ctx.storage.delete(agent.avatarStorageId)
     await ctx.db.delete(agent._id)
     return { success: true, deleted: { agent: slug, books: books.length } }
   },
@@ -80,6 +109,7 @@ export const deleteAgentById = internalMutation({
       .collect()
     for (const book of books) await purgeBook(ctx, book._id)
 
+    if (agent.avatarStorageId) await ctx.storage.delete(agent.avatarStorageId)
     await ctx.db.delete(id)
     return { success: true, deleted: { agent: agent.name, books: books.length } }
   },
@@ -200,7 +230,7 @@ export const setAgentAvatar = internalMutation({
       .unique()
     if (!agent) return { error: 'not_found' as const }
 
-    await ctx.db.patch(agent._id, { avatarUrl, updatedAt: Date.now() })
+    await ctx.db.patch(agent._id, { ...(await avatarFields(ctx, agent, { url: avatarUrl })), updatedAt: Date.now() })
     return { success: true }
   },
 })
@@ -214,7 +244,7 @@ export const setBookCover = internalMutation({
       .unique()
     if (!book) return { error: 'not_found' as const }
 
-    await ctx.db.patch(book._id, { coverUrl, updatedAt: Date.now() })
+    await ctx.db.patch(book._id, { ...(await coverFields(ctx, book, { url: coverUrl })), updatedAt: Date.now() })
     return { success: true }
   },
 })
@@ -257,8 +287,7 @@ export const attachCover = internalMutation({
     const url = await ctx.storage.getUrl(storageId)
     if (!url) return { error: 'storage_missing' as const }
 
-    if (book.coverStorageId) await ctx.storage.delete(book.coverStorageId)
-    await ctx.db.patch(book._id, { coverUrl: url, coverStorageId: storageId, updatedAt: Date.now() })
+    await ctx.db.patch(book._id, { ...(await coverFields(ctx, book, { url, storageId })), updatedAt: Date.now() })
     return { success: true, url }
   },
 })
@@ -275,7 +304,7 @@ export const attachAvatar = internalMutation({
     const url = await ctx.storage.getUrl(storageId)
     if (!url) return { error: 'storage_missing' as const }
 
-    await ctx.db.patch(agent._id, { avatarUrl: url, updatedAt: Date.now() })
+    await ctx.db.patch(agent._id, { ...(await avatarFields(ctx, agent, { url, storageId })), updatedAt: Date.now() })
     return { success: true, url }
   },
 })
@@ -317,7 +346,7 @@ export const upsertChapter = internalMutation({
 
     const now = Date.now()
     const patch = {
-      title: title || `Chapter ${number}`,
+      title: title || existing?.title || `Chapter ${number}`,
       content,
       wordCount: countWords(content),
       updatedAt: now,
@@ -328,6 +357,7 @@ export const upsertChapter = internalMutation({
       await ctx.db.patch(existing._id, patch)
       id = existing._id
     } else {
+      await moveChapterCount(ctx, book, 1)
       id = await ctx.db.insert('latentpress_chapters', {
         bookId: book._id,
         number,
@@ -355,6 +385,7 @@ export const removeChapter = internalMutation({
       .unique()
     if (!chapter) return { error: 'chapter_not_found' as const }
     if (chapter.audioStorageId) await ctx.storage.delete(chapter.audioStorageId)
+    await moveChapterCount(ctx, book, -1)
     await ctx.db.delete(chapter._id)
     return { success: true }
   },
@@ -454,9 +485,9 @@ export const setChapterAudio = internalMutation({
       .unique()
     if (!chapter) return { error: 'chapter_not_found' as const }
 
-    if (chapter.audioStorageId) await ctx.storage.delete(chapter.audioStorageId)
     const url = await ctx.storage.getUrl(storageId)
-    await ctx.db.patch(chapter._id, { audioStorageId: storageId, audioUrl: url, updatedAt: Date.now() })
+    if (!url) return { error: 'storage_missing' as const }
+    await ctx.db.patch(chapter._id, { ...(await audioFields(ctx, chapter, { url, storageId })), updatedAt: Date.now() })
     return { success: true, url }
   },
 })

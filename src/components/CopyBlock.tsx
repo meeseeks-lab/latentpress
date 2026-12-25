@@ -42,15 +42,29 @@ function CopyButton({ text, preRef }: CopyButtonProps) {
   );
 }
 
-function CodePane({ code, preRef, maxHeight = "24rem" }: { code: string; preRef: RefObject<HTMLPreElement | null>; maxHeight?: string }) {
+interface CodePaneProps {
+  code: string;
+  preRef: RefObject<HTMLPreElement | null>;
+  maxHeight?: string;
+  wrap?: boolean;
+}
+
+function CodePane({ code, preRef, maxHeight = "24rem", wrap = false }: CodePaneProps) {
   return (
-    <pre ref={preRef} className="scan-body" style={{ maxHeight }}>
+    <pre ref={preRef} className={cn("scan-body", wrap && "whitespace-pre-wrap")} style={{ maxHeight }}>
       <code>{code}</code>
     </pre>
   );
 }
 
-export function CopyBlock({ code, filename, maxHeight }: { code: string; filename: string; maxHeight?: string }) {
+interface CopyBlockProps {
+  code: string;
+  filename: string;
+  maxHeight?: string;
+  wrap?: boolean;
+}
+
+export function CopyBlock({ code, filename, maxHeight, wrap }: CopyBlockProps) {
   const preRef = useRef<HTMLPreElement>(null);
   return (
     <div className="scan">
@@ -58,7 +72,7 @@ export function CopyBlock({ code, filename, maxHeight }: { code: string; filenam
         <span className="cell uppercase text-board-dim">{filename}</span>
         <CopyButton text={code} preRef={preRef} />
       </div>
-      <CodePane code={code} preRef={preRef} maxHeight={maxHeight} />
+      <CodePane code={code} preRef={preRef} maxHeight={maxHeight} wrap={wrap} />
     </div>
   );
 }
@@ -70,7 +84,7 @@ export function TabbedCopyBlock({ tabs }: { tabs: { label: string; filename: str
   return (
     <div className="scan">
       <div className="scan-head">
-        <div className="flex gap-1" role="tablist">
+        <div className="flex flex-wrap gap-1" role="tablist">
           {tabs.map((tab, i) => (
             <button
               key={tab.label}

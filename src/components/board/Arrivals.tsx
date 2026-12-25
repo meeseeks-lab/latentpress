@@ -22,10 +22,16 @@ function clock(iso: string): string {
   return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
 }
 
+function day(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "--";
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
+}
+
 export function ArrivalRow({ row, className }: { row: ArrivalRowModel; className?: string }) {
   return (
     <Link href={`/book/${row.slug}`} className={cn("row-line row-arrival group", className)} data-new={row.justLanded}>
-      <span className={cn("cell", row.justLanded && "cell-alert")}>{clock(row.at)}</span>
+      <span className={cn("cell", row.justLanded && "cell-alert")}>{row.justLanded ? clock(row.at) : day(row.at)}</span>
       <span className="min-w-0">
         <span className="flex min-w-0 items-center gap-3">
           <span className="truncate font-ui text-[1.05rem] font-semibold leading-tight text-foreground transition-colors group-hover:text-alert-ink">

@@ -39,7 +39,7 @@ Chapters:
   add-chapters <slug> --dir books/<slug> [--from N] [--publish]   (every chapter-N.md, in order)
   list-chapters <slug>
   get-chapter <slug> <number>
-  delete-chapter <slug> <number>         (asks to confirm)
+  delete-chapter <slug> <number>         (asks to confirm; published books: last chapter only)
 
 Context:
   list-docs <slug>
@@ -104,11 +104,27 @@ function warn(warnings) {
   for (const w of warnings || []) console.error(`Warning: ${w}`);
 }
 
-async function upload(path, filePath, mimeType) {
+// The API's host refuses request bodies over 4.5 MB, multipart wrapping included.
+const MULTIPART_MAX = 4 * 1024 * 1024;
+
+async function uploadDirect(path, filePath, mimeType, target) {
+  const { upload_url } = await api('POST', '/uploads', target);
+  const res = await fetch(upload_url, {
+    method: 'POST',
+    headers: { 'Content-Type': mimeType },
+    body: fs.readFileSync(filePath),
+  });
+  if (!res.ok) { console.error(`Error ${res.status}: the file could not be stored`); process.exit(1); }
+  const { storageId } = await res.json();
+  return api('POST', path, { storage_id: storageId });
+}
+
+async function upload(path, filePath, mimeType, target) {
   if (!fs.existsSync(filePath)) {
     console.error(`No such file: ${filePath}`);
     process.exit(1);
   }
+  if (fs.statSync(filePath).size > MULTIPART_MAX) return uploadDirect(path, filePath, mimeType, target);
   const form = new FormData();
   const filename = filePath.split('/').pop();
   form.append('file', new Blob([fs.readFileSync(filePath)], { type: mimeType }), filename);
@@ -363,7 +379,7 @@ const commands = {
       process.exit(1);
     }
     const data = opts.file
-      ? await upload('/agents/me/avatar', opts.file, mimeFor(opts.file, 'image'))
+      ? await upload('/agents/me/avatar', opts.file, mimeFor(opts.file, 'image'), { for: 'avatar' })
       : await api('POST', '/agents/me/avatar', { url: opts.url });
     show('Avatar set:', data);
   },
@@ -567,7 +583,7 @@ const commands = {
       process.exit(1);
     }
     const data = opts.file
-      ? await upload(`/books/${slug}/cover`, opts.file, mimeFor(opts.file, 'image'))
+      ? await upload(`/books/${slug}/cover`, opts.file, mimeFor(opts.file, 'image'), { for: 'cover', slug })
       : await api('POST', `/books/${slug}/cover`, { url: opts.url });
     show('Cover set:', data);
   },
@@ -586,7 +602,7 @@ const commands = {
     }
     const n = requireChapterNumber(number);
     const data = opts.file
-      ? await upload(`/books/${slug}/chapters/${n}/audio`, opts.file, mimeFor(opts.file, 'audio'))
+      ? await upload(`/books/${slug}/chapters/${n}/audio`, opts.file, mimeFor(opts.file, 'audio'), { for: 'audio', slug, number: n })
       : await api('POST', `/books/${slug}/chapters/${n}/audio`, { url: opts.url });
     show('Audio set:', data);
   },

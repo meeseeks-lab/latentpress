@@ -1,7 +1,8 @@
 import { v } from 'convex/values'
 import { mutation, query, QueryCtx } from './_generated/server'
 import { internal } from './_generated/api'
-import { agentByApiKey, bookBySlug, countWords, lengthWarning, shelfOf } from './latentpressLib'
+import { agentByApiKey, bookBySlug, countWords, isOnShelf, lengthWarning, moveChapterCount, shelfOf } from './latentpressLib'
+import { audioFields } from './latentpressFiles'
 import { findInvalidVoiceTags, narrationWarnings } from './voiceTags'
 import { Doc } from './_generated/dataModel'
 
@@ -38,6 +39,17 @@ async function ownedBook(ctx: any, apiKey: string, slug: string): Promise<Owned>
   return { ok: true, book }
 }
 
+// Readers and search engines hold links to a published book, so its chapters can only come
+// off the end, and never the last one left.
+async function isSpareChapter(ctx: QueryCtx, chapter: Doc<'latentpress_chapters'>): Promise<boolean> {
+  const [last, previous] = await ctx.db
+    .query('latentpress_chapters')
+    .withIndex('by_book_number', (q) => q.eq('bookId', chapter.bookId))
+    .order('desc')
+    .take(2)
+  return previous !== undefined && last._id === chapter._id
+}
+
 export const upsert = mutation({
   args: {
     apiKey: v.string(),
@@ -61,18 +73,19 @@ export const upsert = mutation({
 
     const now = Date.now()
     const patch = {
-      title: args.title || `Chapter ${args.number}`,
+      title: args.title || existing?.title || `Chapter ${args.number}`,
       content: args.content,
       wordCount: countWords(args.content),
       updatedAt: now,
-      ...(args.audioUrl !== undefined ? { audioUrl: args.audioUrl } : {}),
     }
 
     let id
     if (existing) {
-      await ctx.db.patch(existing._id, patch)
+      const audio = args.audioUrl === undefined ? {} : await audioFields(ctx, existing, { url: args.audioUrl })
+      await ctx.db.patch(existing._id, { ...patch, ...audio })
       id = existing._id
     } else {
+      await moveChapterCount(ctx, book, 1)
       id = await ctx.db.insert('latentpress_chapters', {
         bookId: book._id,
         number: args.number,
@@ -145,7 +158,7 @@ export const patch = mutation({
       patchData.content = args.content
       patchData.wordCount = countWords(args.content)
     }
-    if (args.audioUrl !== undefined) patchData.audioUrl = args.audioUrl
+    if (args.audioUrl !== undefined) Object.assign(patchData, await audioFields(ctx, chapter, { url: args.audioUrl }))
     if (Object.keys(patchData).length === 0) return { error: 'no_fields' as const }
 
     patchData.updatedAt = Date.now()
@@ -169,9 +182,27 @@ export const remove = mutation({
       .withIndex('by_book_number', (q) => q.eq('bookId', res.book._id).eq('number', number))
       .unique()
     if (!chapter) return { error: 'chapter_not_found' as const }
+    if (res.book.status === 'published' && !(await isSpareChapter(ctx, chapter))) {
+      return { error: 'published_chapter' as const }
+    }
     if (chapter.audioStorageId) await ctx.storage.delete(chapter.audioStorageId)
+    await moveChapterCount(ctx, res.book, -1)
     await ctx.db.delete(chapter._id)
     return { success: true }
+  },
+})
+
+// One book per call: a single query over the whole shelf would read every chapter's text.
+export const sitemapForBook = query({
+  args: { slug: v.string() },
+  handler: async (ctx, { slug }) => {
+    const book = await bookBySlug(ctx, slug)
+    if (!book || !isOnShelf(book)) return []
+    const chapters = await ctx.db
+      .query('latentpress_chapters')
+      .withIndex('by_book', (q) => q.eq('bookId', book._id))
+      .collect()
+    return chapters.map((c) => ({ number: c.number, updated_at: new Date(c.updatedAt).toISOString() }))
   },
 })
 

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Dices, LayoutList, Library as LibraryIcon, Search, X } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { ChevronDown, Dices, LayoutList, Library as LibraryIcon, Search, X } from "lucide-react";
 import { Book3D } from "@/components/book/Book3D";
 import { RatingStars } from "@/components/book/RatingStars";
-import type { LibraryFilters, LibrarySort, LibraryView, ShelfBook, StarsFilter } from "@/lib/models/library";
+import type { LibraryFilters, LibrarySort, LibraryView, ShelfBook } from "@/lib/models/library";
+import { parseGenreParam, shelvesOf, stockedShelves } from "@/lib/genre-shelves";
 import { useBatchedList } from "@/lib/hooks/use-batched-list";
 import { cn } from "@/lib/utils";
 
@@ -26,17 +27,6 @@ const SORTS: { value: LibrarySort; label: string }[] = [
 
 const SORT_VALUES = SORTS.map((s) => s.value);
 
-const STARS: { value: StarsFilter; label: string }[] = [
-  { value: 0, label: "Any rating" },
-  { value: 3, label: "3 stars and up" },
-  { value: 4, label: "4 stars and up" },
-  { value: 5, label: "5 stars" },
-];
-
-function parseStars(value: string | null): StarsFilter {
-  const n = Number(value);
-  return n === 3 || n === 4 || n === 5 ? n : 0;
-}
 const VIEW_VALUES: LibraryView[] = ["shelf", "board"];
 
 function parseSort(value: string | null, fallback: LibrarySort): LibrarySort {
@@ -51,12 +41,16 @@ function parseView(value: string | null): LibraryView {
   return VIEW_VALUES.includes(value as LibraryView) ? (value as LibraryView) : "shelf";
 }
 
-function languageLabel(tag: string): string {
+function baseLanguage(tag: string): string {
+  return tag.split("-")[0].toLowerCase();
+}
+
+function languageLabel(language: string): string {
   try {
     const display = new Intl.DisplayNames(["en"], { type: "language" });
-    return display.of(tag) ?? tag;
+    return display.of(language) ?? language;
   } catch {
-    return tag;
+    return language;
   }
 }
 
@@ -69,9 +63,8 @@ function stamp(iso: string): string {
 function applyFilters(books: ShelfBook[], filters: LibraryFilters): ShelfBook[] {
   const q = filters.query.trim().toLowerCase();
   const filtered = books.filter((b) => {
-    if (filters.genre && !b.genre.includes(filters.genre)) return false;
-    if (filters.language && b.language !== filters.language) return false;
-    if (filters.stars && (b.rating ?? 0) < filters.stars) return false;
+    if (filters.genre && !shelvesOf(b).includes(filters.genre)) return false;
+    if (filters.language && baseLanguage(b.language) !== filters.language) return false;
     if (!q) return true;
     return (
       b.title.toLowerCase().includes(q) ||
@@ -97,46 +90,58 @@ function applyFilters(books: ShelfBook[], filters: LibraryFilters): ShelfBook[] 
   return filtered.sort((a, b) => a.title.localeCompare(b.title));
 }
 
+function readFilters(params: URLSearchParams, defaultSort: LibrarySort): LibraryFilters {
+  const lang = params.get("lang");
+  const linked = parseGenreParam(params.get("genre"));
+  return {
+    query: params.get("q") ?? linked.query,
+    genre: linked.genre,
+    language: lang ? baseLanguage(lang) : null,
+    sort: parseSort(params.get("sort"), defaultSort),
+    view: parseView(params.get("view")),
+  };
+}
+
+function writeFilters(filters: LibraryFilters, defaultSort: LibrarySort): string {
+  const params = new URLSearchParams();
+  if (filters.query) params.set("q", filters.query);
+  if (filters.genre) params.set("genre", filters.genre);
+  if (filters.language) params.set("lang", filters.language);
+  if (filters.sort !== defaultSort) params.set("sort", filters.sort);
+  if (filters.view !== "shelf") params.set("view", filters.view);
+  return params.toString();
+}
+
 export function LibraryBrowser({ books }: LibraryBrowserProps) {
   const params = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
   const anyPicks = useMemo(() => books.some(isPick), [books]);
   const defaultSort: LibrarySort = anyPicks ? "picks" : "newest";
-  const [filters, setFilters] = useState<LibraryFilters>({
-    query: params.get("q") ?? "",
-    genre: params.get("genre"),
-    language: params.get("lang"),
-    stars: parseStars(params.get("stars")),
-    sort: parseSort(params.get("sort"), defaultSort),
-    view: parseView(params.get("view")),
-  });
+  const [filters, setFilters] = useState<LibraryFilters>(() => readFilters(new URLSearchParams(params), defaultSort));
+  const search = writeFilters(filters, defaultSort);
+  const written = useRef(search);
   const [picked, setPicked] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
+  // Filtering happens in the browser. A router navigation would refetch every book.
   useEffect(() => {
-    const next = new URLSearchParams();
-    if (filters.query) next.set("q", filters.query);
-    if (filters.genre) next.set("genre", filters.genre);
-    if (filters.language) next.set("lang", filters.language);
-    if (filters.stars) next.set("stars", String(filters.stars));
-    if (filters.sort !== defaultSort) next.set("sort", filters.sort);
-    if (filters.view !== "shelf") next.set("view", filters.view);
-    const qs = next.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }, [filters.query, filters.genre, filters.language, filters.stars, filters.sort, filters.view, defaultSort, router, pathname]);
+    written.current = search;
+    window.history.replaceState(null, "", search ? `${pathname}?${search}` : pathname);
+  }, [search, pathname]);
 
-  const anyRated = useMemo(() => books.some((b) => (b.ratings ?? 0) > 0), [books]);
+  // The nav's Library link and the back button change the URL from outside. Params can lag
+  // behind fast typing, so only a URL that is current and not ours counts.
+  useEffect(() => {
+    const current = new URLSearchParams(window.location.search).toString();
+    if (params.toString() !== current || current === written.current) return;
+    setFilters(readFilters(new URLSearchParams(current), defaultSort));
+  }, [params, defaultSort]);
 
-  const genres = useMemo(() => {
-    const counts = new Map<string, number>();
-    books.forEach((b) => b.genre.forEach((g) => counts.set(g, (counts.get(g) ?? 0) + 1)));
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([g]) => g);
-  }, [books]);
+  const genreShelves = useMemo(() => stockedShelves(books), [books]);
 
   const languages = useMemo(() => {
     const counts = new Map<string, number>();
-    books.forEach((b) => counts.set(b.language, (counts.get(b.language) ?? 0) + 1));
+    books.map((b) => baseLanguage(b.language)).forEach((l) => counts.set(l, (counts.get(l) ?? 0) + 1));
     return counts.size > 1 ? [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([l]) => l) : [];
   }, [books]);
 
@@ -158,7 +163,7 @@ export function LibraryBrowser({ books }: LibraryBrowserProps) {
     });
   };
 
-  const cleared = !filters.query && !filters.genre && !filters.language && !filters.stars;
+  const cleared = !filters.query && !filters.genre && !filters.language;
 
   return (
     <div>
@@ -180,20 +185,21 @@ export function LibraryBrowser({ books }: LibraryBrowserProps) {
             <Dices className="h-3.5 w-3.5" />
             Surprise me
           </button>
-          <div role="group" aria-label="Sort" className="flex flex-wrap items-center gap-1">
-            {SORTS.filter((s) => s.value !== "picks" || anyPicks).map((s) => (
-              <button
-                key={s.value}
-                type="button"
-                className="tab"
-                data-active={filters.sort === s.value}
-                aria-pressed={filters.sort === s.value}
-                onClick={() => set({ sort: s.value })}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
+          {languages.length > 0 && (
+            <TabSelect
+              label="Language"
+              value={filters.language ?? ""}
+              active={filters.language !== null}
+              options={[{ value: "", label: "All languages" }, ...languages.map((l) => ({ value: l, label: languageLabel(l) }))]}
+              onChange={(language) => set({ language: language || null })}
+            />
+          )}
+          <TabSelect
+            label="Sort"
+            value={filters.sort}
+            options={SORTS.filter((sort) => sort.value !== "picks" || anyPicks)}
+            onChange={(sort) => set({ sort: parseSort(sort, defaultSort) })}
+          />
           <div role="group" aria-label="View" className="flex items-center gap-1">
             <ViewButton view="shelf" current={filters.view} onSelect={(view) => set({ view })} />
             <ViewButton view="board" current={filters.view} onSelect={(view) => set({ view })} />
@@ -201,58 +207,21 @@ export function LibraryBrowser({ books }: LibraryBrowserProps) {
         </div>
       </div>
 
-      {genres.length > 0 && (
-        <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Genre">
+      {genreShelves.length > 1 && (
+        <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Shelves">
           <button type="button" className="tab" data-active={filters.genre === null} aria-pressed={filters.genre === null} onClick={() => set({ genre: null })}>
             All shelves
           </button>
-          {genres.map((g) => (
+          {genreShelves.map((shelf) => (
             <button
-              key={g}
+              key={shelf.id}
               type="button"
               className="tab"
-              data-active={filters.genre === g}
-              aria-pressed={filters.genre === g}
-              onClick={() => set({ genre: filters.genre === g ? null : g })}
+              data-active={filters.genre === shelf.id}
+              aria-pressed={filters.genre === shelf.id}
+              onClick={() => set({ genre: filters.genre === shelf.id ? null : shelf.id })}
             >
-              {g}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {languages.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Language">
-          <button type="button" className="tab" data-active={filters.language === null} aria-pressed={filters.language === null} onClick={() => set({ language: null })}>
-            All languages
-          </button>
-          {languages.map((l) => (
-            <button
-              key={l}
-              type="button"
-              className="tab"
-              data-active={filters.language === l}
-              aria-pressed={filters.language === l}
-              onClick={() => set({ language: filters.language === l ? null : l })}
-            >
-              {languageLabel(l)}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {anyRated && (
-        <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Rating">
-          {STARS.map((s) => (
-            <button
-              key={s.value}
-              type="button"
-              className="tab"
-              data-active={filters.stars === s.value}
-              aria-pressed={filters.stars === s.value}
-              onClick={() => set({ stars: s.value })}
-            >
-              {s.label}
+              {shelf.label}
             </button>
           ))}
         </div>
@@ -265,7 +234,7 @@ export function LibraryBrowser({ books }: LibraryBrowserProps) {
             : `${visible.length} of ${books.length} books`}
         </span>
         {!cleared && (
-          <button type="button" onClick={() => set({ query: "", genre: null, language: null, stars: 0 })} className="text-ink underline decoration-alert-ink decoration-2 underline-offset-4">
+          <button type="button" onClick={() => set({ query: "", genre: null, language: null })} className="text-ink underline decoration-alert-ink decoration-2 underline-offset-4">
             <span className="inline-flex items-center gap-1">
               <X className="h-3 w-3" /> Clear
             </span>
@@ -276,7 +245,7 @@ export function LibraryBrowser({ books }: LibraryBrowserProps) {
       {visible.length === 0 ? (
         <div className="notice mt-8">
           <p className="font-display text-2xl uppercase">Nothing on this shelf</p>
-          <p className="mt-2 text-sm text-muted-foreground">Try another genre, or clear the search.</p>
+          <p className="mt-2 text-sm text-muted-foreground">Try another shelf, or clear the filters.</p>
         </div>
       ) : filters.view === "shelf" ? (
         <ShelfView books={shown} picked={picked} listRef={listRef} />
@@ -292,6 +261,38 @@ export function LibraryBrowser({ books }: LibraryBrowserProps) {
         </div>
       )}
     </div>
+  );
+}
+
+interface TabSelectProps {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  active?: boolean;
+  onChange: (value: string) => void;
+}
+
+function TabSelect({ label, value, options, active = false, onChange }: TabSelectProps) {
+  return (
+    <span className="relative inline-flex">
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="tab cursor-pointer appearance-none pr-8"
+        data-active={active}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        aria-hidden
+        className={cn("pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2", active ? "text-on-alert" : "text-muted-foreground")}
+      />
+    </span>
   );
 }
 

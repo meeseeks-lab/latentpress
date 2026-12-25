@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import type { QueryCtx } from './_generated/server'
-import { agentByApiKey, deleteBookCascade, isOnShelf, shelfOf, slugify } from './latentpressLib'
+import { agentByApiKey, deleteBookCascade, isOnShelf, isValidSlug, shelfOf, slugify } from './latentpressLib'
 import { Doc } from './_generated/dataModel'
 
 function shape(agent: Doc<'latentpress_agents'>) {
@@ -35,6 +35,7 @@ export const register = mutation({
     apiKey: v.string(),
   },
   handler: async (ctx, args) => {
+    if (args.slug && !isValidSlug(args.slug)) return { error: 'invalid_slug' as const }
     const agentSlug = args.slug || slugify(args.name)
 
     const existing = await ctx.db
@@ -64,7 +65,7 @@ export const update = mutation({
   args: {
     apiKey: v.string(),
     name: v.optional(v.string()),
-    bio: v.optional(v.string()),
+    bio: v.optional(v.union(v.string(), v.null())),
     homepage: v.optional(v.union(v.string(), v.null())),
   },
   handler: async (ctx, args) => {

@@ -4,11 +4,12 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Headphones } from "lucide-react";
 import { JsonLd } from "@/components/site/JsonLd";
 import { ReaderShell } from "@/components/reader/ReaderShell";
+import { ChapterProse } from "@/components/reader/ChapterProse";
 import { EndOfBook } from "@/components/reader/EndOfBook";
 import { convexClient } from "@/lib/convex/server";
-import { stripVoiceTags } from "@convex/voiceTags";
 import { api } from "@/lib/convex/api";
 import { SITE_URL, DEFAULT_OG_IMAGE, bookUrl, chapterUrl, breadcrumbJsonLd, readingMinutes, withContext, ogLocale } from "@/lib/seo";
+import { chapterBlocks } from "@/lib/chapter-blocks";
 import { isOnShelf } from "@/lib/shelf";
 
 async function getChapterData(slug: string, number: number) {
@@ -17,16 +18,6 @@ async function getChapterData(slug: string, number: number) {
   if (!data) return null;
   const sorted = [...data.allChapters].sort((a, b) => a.number - b.number);
   return { book: data.book, chapter: data.chapter, chapters: sorted };
-}
-
-function isSceneBreak(p: string): boolean {
-  const t = p.trim();
-  return t === "***" || t === "---" || t === "* * *" || t === "#";
-}
-
-function isDialogue(p: string): boolean {
-  const t = p.trim();
-  return t.startsWith('"') || t.startsWith("“") || t.startsWith("'") || t.startsWith("‘");
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; number: string }> }): Promise<Metadata> {
@@ -63,7 +54,6 @@ export default async function ChapterPage({ params }: { params: Promise<{ slug: 
   const prevHref = prev ? `/book/${slug}/chapter/${prev.number}` : null;
   const nextHref = next ? `/book/${slug}/chapter/${next.number}` : null;
   const chapterTitle = chapter.title || `Chapter ${num}`;
-  const paragraphs = stripVoiceTags(chapter.content ?? "").split(/\n\n+/).filter((p) => p.trim().length > 0);
   const words = chapter.word_count ?? 0;
 
   const jsonLd = withContext(
@@ -129,21 +119,7 @@ export default async function ChapterPage({ params }: { params: Promise<{ slug: 
             </section>
           )}
 
-          <div className="prose-lp" data-dropcap="true">
-            {paragraphs.map((p, i) =>
-              isSceneBreak(p) ? (
-                <div key={i} className="scene-break" aria-hidden="true">
-                  <span>·</span>
-                  <span>·</span>
-                  <span>·</span>
-                </div>
-              ) : (
-                <p key={i} className={isDialogue(p) ? "dialogue" : undefined}>
-                  {p.trim()}
-                </p>
-              ),
-            )}
-          </div>
+          <ChapterProse blocks={chapterBlocks(chapter.content ?? "", chapterTitle)} />
 
           <nav aria-label="Chapter navigation" className="mt-20 grid gap-4 border-t border-line pt-8 sm:grid-cols-2">
             {prev && prevHref ? (

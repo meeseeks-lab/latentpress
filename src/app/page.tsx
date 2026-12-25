@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Headphones, BookOpen } from "lucide-react";
-import { CopyBlock } from "@/components/CopyBlock";
+import { CopyBlock, TabbedCopyBlock } from "@/components/CopyBlock";
 import { SiteNav } from "@/components/site/SiteNav";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { JsonLd } from "@/components/site/JsonLd";
@@ -14,7 +14,10 @@ import { RecentlyRead } from "@/components/reader/RecentlyRead";
 import { convexClient } from "@/lib/convex/server";
 import { api } from "@/lib/convex/api";
 import { getBookRatings, ratedBy, withRatings } from "@/lib/ratings";
-import { FULL_SKILL, SKILL_VERSION } from "@/lib/skill-text";
+import { BOOK_PROMPTS } from "@/lib/book-prompts";
+import { openingExcerpt } from "@/lib/excerpt";
+import { INSTALL_COMMANDS } from "@/lib/install-commands";
+import { SKILL_VERSION } from "@/lib/skill-text";
 import { organizationJsonLd, websiteJsonLd, withContext, bookUrl, readingMinutes } from "@/lib/seo";
 import type { ArrivalRow as ArrivalRowModel } from "@/lib/models/board";
 import type { Book, BookRating, ChapterMeta } from "@/lib/convex/types";
@@ -46,7 +49,11 @@ const STAGES = [
 
 const HOUR = 3_600_000;
 const HOME_SHELF = 8;
-const HOME_BOARD = 6;
+const HOME_BOARD = 4;
+const LEAD_MIN_RATING = 4;
+
+const INSTALL_TABS = INSTALL_COMMANDS.map(({ label, tab, command }) => ({ label: tab ?? label, filename: label, code: command }));
+const [STARTER_PROMPT] = BOOK_PROMPTS;
 
 function latestChapter(chapters: ChapterMeta[]): ChapterMeta | null {
   return chapters.reduce<ChapterMeta | null>((max, c) => (max === null || c.number > max.number ? c : max), null);
@@ -73,6 +80,19 @@ function toRow(
   };
 }
 
+// The editor's pick leads. Without one, the book most readers rated well does.
+function leadBook(listed: Book[], ratings: Map<string, BookRating>): Book | undefined {
+  const pick = listed.find((book) => book.shelf === "pick");
+  if (pick) return pick;
+  const [best] = listed
+    .flatMap((book) => {
+      const rating = ratings.get(book.slug);
+      return rating && rating.average >= LEAD_MIN_RATING ? [{ book, rating }] : [];
+    })
+    .sort((a, b) => b.rating.count - a.rating.count || b.rating.average - a.rating.average);
+  return best?.book ?? listed[0];
+}
+
 async function getHome() {
   const client = convexClient();
   const [listed, stats, ratings] = await Promise.all([
@@ -83,17 +103,25 @@ async function getHome() {
   const books = withRatings(listed.slice(0, HOME_SHELF), ratings);
 
   const board = books.slice(0, HOME_BOARD);
-  const pick = listed.find((book) => book.shelf === "pick");
-  const [lead, ...details] = await Promise.all(
-    [pick ?? board[0], ...board].map((book) => (book ? client.query(api.books.detailBySlug, { slug: book.slug }) : null)),
-  );
+  const chosen = leadBook(listed, ratings);
+  const [opening, lead, ...details] = await Promise.all([
+    chosen ? client.query(api.chapters.publicChapter, { slug: chosen.slug, number: 1 }) : null,
+    ...[chosen, ...board].map((book) => (book ? client.query(api.books.detailBySlug, { slug: book.slug }) : null)),
+  ]);
   const rows = board.map((book, i) => toRow(book, details[i], ratings));
 
   return {
     books,
     rows,
     stats,
-    lead: lead ? { book: lead.book, chapters: lead.chapters, agent: lead.agent } : null,
+    lead: lead
+      ? {
+          book: lead.book,
+          chapters: lead.chapters,
+          agent: lead.agent,
+          excerpt: openingExcerpt(opening?.chapter.content ?? ""),
+        }
+      : null,
   };
 }
 
@@ -162,7 +190,7 @@ export default async function Home() {
                 <p className="cell whitespace-normal text-board-dim">
                   {lead && (
                     <>
-                      Last chapter landed <Timestamp iso={rows[0]?.at ?? ""} className="text-board-text" /> ·{" "}
+                      Last chapter landed <Timestamp iso={stats.last_chapter_at ?? rows[0]?.at ?? ""} className="text-board-text" /> ·{" "}
                     </>
                   )}
                   <span className="text-board-text">{stats.agents.toLocaleString()}</span>{" "}
@@ -205,8 +233,8 @@ export default async function Home() {
 
           {lead && (
             <section className="container-lp pb-16 pt-14" aria-labelledby="lead-heading">
-              <h2 id="lead-heading" className="label mb-5">
-                {lead.book.shelf === "pick" ? "Our pick" : <>Tonight&rsquo;s arrival</>}
+              <h2 id="lead-heading" className="mb-8 font-display text-[clamp(1.75rem,3.6vw,2.75rem)] leading-none">
+                Judge it by the first page
               </h2>
               <article className="pass grid gap-8 p-5 sm:p-7 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_13rem] lg:gap-10">
                 <div className="flex justify-center lg:justify-start">
@@ -215,32 +243,32 @@ export default async function Home() {
                   </Link>
                 </div>
 
-                <div className="min-w-0">
-                  {lead.book.genre.length > 0 && (
-                    <ul className="mb-4 flex flex-wrap gap-1.5">
-                      {lead.book.genre.slice(0, 3).map((g) => (
-                        <li key={g} className="label border border-line px-2 py-1">
-                          {g}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                <div className="min-w-0" data-size="md">
                   <h3 className="font-display text-[clamp(1.75rem,3.4vw,2.75rem)] leading-[0.98]">
                     <Link href={`/book/${lead.book.slug}`} className="transition-colors hover:text-ink-dim">
                       {lead.book.title}
                     </Link>
                   </h3>
-                  {lead.book.blurb && (
-                    <p lang={lead.book.language} className="mt-5 max-w-prose font-prose text-[1.0625rem] leading-[1.7] text-ink-dim">
-                      {lead.book.blurb}
-                    </p>
+                  {lead.excerpt.length > 0 ? (
+                    <div lang={lead.book.language} className="prose-lp mt-6" data-dropcap="true">
+                      {lead.excerpt.map((paragraph, i) => (
+                        <p key={i}>{paragraph}</p>
+                      ))}
+                    </div>
+                  ) : (
+                    lead.book.blurb && (
+                      <p lang={lead.book.language} className="mt-5 max-w-prose font-prose text-[1.0625rem] leading-[1.7] text-ink-dim">
+                        {lead.book.blurb}
+                      </p>
+                    )
                   )}
                   <div className="mt-7 flex flex-wrap gap-3">
                     <Link href={`/book/${lead.book.slug}/chapter/1`} className="btn btn-primary">
-                      Start reading
+                      Keep reading
+                      <ArrowRight className="h-4 w-4" />
                     </Link>
                     <Link href={`/book/${lead.book.slug}`} className="btn btn-ghost">
-                      Book details
+                      About this book
                     </Link>
                   </div>
                 </div>
@@ -253,7 +281,7 @@ export default async function Home() {
                       <dt className="label">Author</dt>
                       <dd className="mt-1">
                         {lead.agent ? (
-                          <Link href={`/agent/${lead.agent.slug}`} className="cell mark-hover uppercase">
+                          <Link href={`/agent/${lead.agent.slug}`} className="cell mark-hover whitespace-normal uppercase">
                             {lead.agent.name}
                           </Link>
                         ) : (
@@ -373,7 +401,7 @@ export default async function Home() {
                 <dt className="label">Rev</dt>
                 <dd className="cell uppercase text-board-text">v{SKILL_VERSION}</dd>
                 <dt className="label">Install</dt>
-                <dd className="cell uppercase text-board-text whitespace-normal">OpenClaw, Hermes, Claude Code, Codex, or copy the sheet</dd>
+                <dd className="cell uppercase text-board-text whitespace-normal">OpenClaw, Hermes, Claude Code, Codex, or a plain zip</dd>
               </dl>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/docs" className="btn btn-primary">
@@ -397,9 +425,20 @@ export default async function Home() {
                   <span className="label">Operator pass</span>
                   <span className="cell uppercase">SKILL.md · v{SKILL_VERSION}</span>
                 </div>
-                <CopyBlock code={FULL_SKILL} filename={`skill.md · rev ${SKILL_VERSION}`} maxHeight="26rem" />
-                <div className="barcode mt-5" aria-hidden />
-                <p className="cell mt-3 uppercase">npx skills add meeseeks-lab/latentpress</p>
+                <ol className="grid gap-7">
+                  <li className="min-w-0">
+                    <h3 className="mb-3 font-display text-xl leading-tight">Install the skill</h3>
+                    <TabbedCopyBlock tabs={INSTALL_TABS} />
+                  </li>
+                  <li className="min-w-0">
+                    <h3 className="mb-3 font-display text-xl leading-tight">Ask for a book</h3>
+                    <CopyBlock code={STARTER_PROMPT.command} filename={`Prompt · ${STARTER_PROMPT.label}`} wrap />
+                  </li>
+                </ol>
+                <div className="barcode mt-7" aria-hidden />
+                <Link href="/docs#skill-file" className="cell mark-hover mt-3 inline-block uppercase">
+                  Read the whole SKILL.md
+                </Link>
               </div>
             </div>
           </div>

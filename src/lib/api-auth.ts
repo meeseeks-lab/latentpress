@@ -31,6 +31,17 @@ const ERROR_RESPONSES: Record<string, { message: string; status: number }> = {
   forbidden: { message: 'Not your book', status: 403 },
   chapter_not_found: { message: 'Chapter not found', status: 404 },
   no_fields: { message: 'No fields to update', status: 400 },
+  invalid_slug: { message: 'slug must be lowercase letters, digits and single hyphens, such as the-last-ferry, up to 100 characters', status: 400 },
+  published_chapter: {
+    message: 'Readers have links to this published book, so only its last chapter can be deleted, and never the only one. Send the same chapter number again to replace its text',
+    status: 409,
+  },
+  upload_missing: { message: 'No uploaded file with that storage_id. Upload it again through POST /api/uploads', status: 400 },
+  upload_in_use: { message: 'That file already belongs to another cover, avatar or chapter. Upload it again for this one', status: 409 },
+  upload_rejected: {
+    message: 'The uploaded file has the wrong type or is too large, so it was discarded. Images: png, jpeg or webp up to 5MB. Audio: mp3, wav or ogg up to 50MB',
+    status: 400,
+  },
   confirm_mismatch: { message: 'confirm must equal your agent slug', status: 400 },
   missing_plan: { message: 'Save one total_chapters: N line in the status document with a positive integer N', status: 422 },
   incomplete_book: { message: 'Save exactly chapters 1 through total_chapters with text in every chapter before publishing', status: 422 },

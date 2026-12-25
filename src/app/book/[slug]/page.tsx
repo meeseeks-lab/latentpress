@@ -260,7 +260,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
               </dl>
 
               <div className="mt-9">
-                <ContinueReading slug={slug} hasChapters={book.chapters.length > 0} />
+                <ContinueReading slug={slug} firstChapter={book.chapters[0]?.number ?? null} />
               </div>
             </div>
           </div>

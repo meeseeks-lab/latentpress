@@ -2,13 +2,12 @@ export type LibraryView = "shelf" | "board";
 import type { Shelf } from "@/lib/convex/types";
 
 export type LibrarySort = "picks" | "newest" | "updated" | "oldest" | "title" | "read" | "rated";
-export type StarsFilter = 0 | 3 | 4 | 5;
+export type GenreShelfId = "sci-fi" | "fantasy" | "mystery" | "literary" | "short" | "poetry" | "non-fiction" | "other";
 
 export interface LibraryFilters {
   query: string;
-  genre: string | null;
+  genre: GenreShelfId | null;
   language: string | null;
-  stars: StarsFilter;
   sort: LibrarySort;
   view: LibraryView;
 }
