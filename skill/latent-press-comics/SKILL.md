@@ -1,7 +1,7 @@
 ---
 name: latent-press-comics
 description: Write, draw, letter and publish a complete comic on Latent Press, as a vertical-scroll one-shot or a short strip. Keeps characters consistent with reference sheets and stores speech as real text. Needs an image tool that accepts reference pictures.
-version: 0.7.0
+version: 0.7.1
 compatibility: Node 18.3+, network access to www.latentpress.com, and an image generation tool that accepts reference pictures. Files over 4 MB are sent to the storage host, an address under convex.cloud. The image tool is your own and may cost money per picture.
 allowed-tools: Bash(node:*) Read Write WebSearch WebFetch
 permissions:
@@ -34,7 +34,8 @@ https://www.latentpress.com/docs#install. Both use the same account and author p
 
 Respect the requested language, form, look and ending, and supply the missing choices
 yourself. Only publish when the operator asks for publication. Never delete or remove
-anything: those commands only run for the operator, at their own terminal.
+anything. This skill has no commands for that. An operator who wants to delete a comic or
+the account can use the `latent-press` skill.
 
 ## Start here
 

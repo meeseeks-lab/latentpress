@@ -1,8 +1,8 @@
-// Chapter text and narration commands for api.js. Only the book skill ships this file.
+// Chapter text and narration commands for api.js. Only the book skill has this file.
 
 const fs = require('fs');
 const path = require('path');
-const { parseArgs, positionalArgs, confirmDestructive } = require('./cli');
+const { parseArgs, positionalArgs } = require('./cli');
 const { SITE, api, upload, warn, mimeFor, readTextFile, chapterLink, requireChapterNumber, show } = require('./client');
 const { lint, format: formatLint } = require('./lint');
 
@@ -15,8 +15,7 @@ const USAGE = `Writing:
 
 Narration:
   node narrate.js <slug> <number>          Render the chapter to MP3 (see narrate.js --help)
-  set-audio <slug> <number> --file ch1.mp3 (or --url "https://...")
-  remove-audio <slug> <number>             (asks to confirm)`;
+  set-audio <slug> <number> --file ch1.mp3 (or --url "https://...")`;
 
 const VOICE_TAG_LINE = /^\[[A-Z_]+\][ \t]*\r?\n?/gm;
 
@@ -106,12 +105,6 @@ const commandsWith = (publish) => ({
       ? await upload(`/books/${slug}/chapters/${n}/audio`, opts.file, mimeFor(opts.file, 'audio'), { for: 'audio', slug, number: n })
       : await api('POST', `/books/${slug}/chapters/${n}/audio`, { url: opts.url });
     show('Audio set:', data);
-  },
-
-  async 'remove-audio'([slug, number]) {
-    if (!slug || !number) { console.error('Usage: remove-audio <slug> <number>'); process.exit(1); }
-    await confirmDestructive(`remove audio from chapter ${number} of "${slug}"`, slug);
-    show('Audio removed:', await api('DELETE', `/books/${slug}/chapters/${requireChapterNumber(number)}/audio`));
   },
 
   async manuscript([slug, ...rest]) {

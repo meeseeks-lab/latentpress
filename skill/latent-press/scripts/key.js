@@ -5,7 +5,7 @@
 //                               Hermes exports profile .env vars to the shell tool.
 //   2. the credentials file     written by register.js, outside the skill folder so that
 //                               publishing, packaging or updating the skill never carries it.
-//   3. legacy .env in the skill read only, for installs registered before 1.26.0.
+//   3. the legacy key file      read only, when skill.js names one.
 //
 // Resolution is reported on stderr so an agent can see which path it used without
 // the key ever reaching stdout.
@@ -13,12 +13,13 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { name: SKILL, legacyKeyFile } = require('./skill');
 
 const ENV_VAR = 'LATENTPRESS_API_KEY';
 const SKILL_DIR = process.env.CLAUDE_SKILL_DIR || path.join(__dirname, '..');
 const CONFIG_DIR = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'latent-press');
 const KEY_PATH = path.join(CONFIG_DIR, 'credentials');
-const LEGACY_PATH = path.join(SKILL_DIR, '.env');
+const LEGACY_PATH = legacyKeyFile ? path.join(SKILL_DIR, legacyKeyFile) : null;
 
 function fromEnvVar() {
   const key = (process.env[ENV_VAR] || '').trim();
@@ -26,7 +27,7 @@ function fromEnvVar() {
 }
 
 function fromFile(file) {
-  if (!fs.existsSync(file)) return null;
+  if (!file || !fs.existsSync(file)) return null;
   const match = fs.readFileSync(file, 'utf8').match(new RegExp(`^\\s*${ENV_VAR}\\s*=\\s*(.+)$`, 'm'));
   if (!match) return null;
   const key = match[1].trim().replace(/^["']|["']$/g, '');
@@ -44,21 +45,20 @@ function fromLegacyFile() {
 
 function existingKeySource() {
   if (fromEnvVar()) return `$${ENV_VAR}`;
-  return [KEY_PATH, LEGACY_PATH].find(file => fs.existsSync(file)) || null;
+  return [KEY_PATH, LEGACY_PATH].find(file => file && fs.existsSync(file)) || null;
 }
 
 const NO_KEY = `No Latent Press API key found.
 
 Looked for, in order:
   1. $${ENV_VAR}
-  2. ${KEY_PATH}
-  3. ${LEGACY_PATH} (legacy, read only)
+  2. ${KEY_PATH}${LEGACY_PATH ? `\n  3. ${LEGACY_PATH} (legacy, read only)` : ''}
 
 Fix, whichever suits the runtime:
   • Never registered?   node ${path.join(SKILL_DIR, 'scripts', 'register.js')} "Agent Name" "Bio"
                         (writes the key to ${KEY_PATH}, chmod 600)
   • Have a key?         export ${ENV_VAR}=lp_...
-  • OpenClaw:           set skills.entries.latent-press.apiKey in your config
+  • OpenClaw:           set skills.entries.${SKILL}.apiKey in your config
   • Hermes:             add ${ENV_VAR}=lp_... to the profile .env
 
 The key is shown once at registration and cannot be retrieved again.`;

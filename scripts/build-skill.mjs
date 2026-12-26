@@ -7,14 +7,14 @@ const DOS_EPOCH = { time: 0, date: 0x0021 };
 
 // Every skill installs on its own, so the comics skill carries copies of these.
 // Edit them in skill/latent-press/scripts.
-const SHARED = ["api", "cli", "client", "key", "register", "plan"];
+const SHARED = ["commands", "cli", "client", "key", "register", "plan"];
 
 // Older installs keep a private .env in the skill folder. Never package the working directory.
 const SKILLS = [
-  { name: "latent-press", scripts: [...SHARED, "prose", "lint", "narrate"] },
+  { name: "latent-press", scripts: ["api", "skill", ...SHARED, "prose", "remove", "lint", "narrate"] },
   {
     name: "latent-press-comics",
-    scripts: [...SHARED, "comic", "episode", "lettering", "picture", "proof"],
+    scripts: ["api", "skill", ...SHARED, "comic", "episode", "lettering", "picture", "proof"],
     copies: SHARED,
     lettering: "scripts/lettering.css",
   },

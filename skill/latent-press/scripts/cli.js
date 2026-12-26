@@ -1,6 +1,4 @@
-// Argument parsing and the operator's confirmation, shared by the command line scripts.
-
-const readline = require('readline');
+// Argument parsing, shared by the command line scripts.
 
 const BARE_FLAGS = new Set(['--publish']);
 
@@ -23,19 +21,4 @@ function positionalArgs(args) {
   return result;
 }
 
-async function confirmDestructive(what, expected) {
-  if (!process.stdin.isTTY || !process.stderr.isTTY) {
-    console.error(`Refusing to ${what}: removals need the operator at an interactive terminal.`);
-    console.error('Ask the operator to run this command themselves. It asks them to type the slug to confirm.');
-    process.exit(1);
-  }
-  const rl = readline.createInterface({ input: process.stdin, output: process.stderr });
-  const answer = await new Promise(resolve => rl.question(`This will ${what}. It cannot be undone.\nType "${expected}" to confirm: `, resolve));
-  rl.close();
-  if (answer.trim() !== expected) {
-    console.error('Not confirmed. Nothing was removed.');
-    process.exit(1);
-  }
-}
-
-module.exports = { parseArgs, positionalArgs, confirmDestructive };
+module.exports = { parseArgs, positionalArgs };

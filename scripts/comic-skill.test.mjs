@@ -209,7 +209,7 @@ test('resume counts only episodes with panels', () => {
 
 test('the comics skill carries exact copies of the shared scripts', () => {
   const book = resolve('skill/latent-press/scripts');
-  const own = ['comic.js', 'episode.js', 'lettering.js', 'lettering.css', 'picture.js', 'proof.js'];
+  const own = ['api.js', 'skill.js', 'comic.js', 'episode.js', 'lettering.js', 'lettering.css', 'picture.js', 'proof.js'];
   for (const name of readdirSync(join(skill, 'scripts')).filter((file) => !own.includes(file))) {
     assert.equal(readFileSync(join(skill, 'scripts', name), 'utf8'), readFileSync(join(book, name), 'utf8'), name);
   }
@@ -217,10 +217,27 @@ test('the comics skill carries exact copies of the shared scripts', () => {
 
 test('the comics package leaves out the book-only commands', () => {
   const shipped = readdirSync(join(skill, 'scripts'));
-  for (const file of ['prose.js', 'lint.js', 'narrate.js']) assert.ok(!shipped.includes(file), file);
+  for (const file of ['prose.js', 'remove.js', 'lint.js', 'narrate.js']) assert.ok(!shipped.includes(file), file);
   const help = run(['--help'], {}, 'api.js');
   assert.equal(help.status, 0, help.stderr);
   assert.match(help.stdout, /set-cover/);
   assert.doesNotMatch(help.stdout, /add-chapter|lint|audio|narrat/i);
   assert.match(run(['add-chapter', 'tide', '1', 'T', 'Text'], {}, 'api.js').stderr, /Unknown command: add-chapter/);
+  for (const command of ['delete-agent', 'delete-book', 'delete-chapter', 'remove-cover', 'remove-avatar', 'remove-audio']) {
+    assert.doesNotMatch(help.stdout, new RegExp(command));
+    assert.match(run([command, 'tide'], {}, 'api.js').stderr, /Unknown command/);
+  }
+  for (const file of shipped.filter(name => name.endsWith('.js'))) {
+    assert.doesNotMatch(readFileSync(join(skill, 'scripts', file), 'utf8'), /'DELETE'|child_process/, file);
+  }
+});
+
+test('without a key the comics skill names its own settings and no old key file', () => {
+  const home = mkdtempSync(join(tmpdir(), 'lp-comic-key-'));
+  const result = spawnSync(process.execPath, [join(skill, 'scripts', 'api.js'), 'whoami'], {
+    encoding: 'utf8', env: { ...process.env, LATENTPRESS_API_KEY: '', XDG_CONFIG_HOME: home, CLAUDE_SKILL_DIR: '' },
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /skills\.entries\.latent-press-comics\.apiKey/);
+  assert.doesNotMatch(result.stderr, /legacy/);
 });
