@@ -14,7 +14,7 @@ const SKILLS = [
   { name: "latent-press", guides: ["FIRST-READER.md"], scripts: ["api", "skill", ...SHARED, "prose", "remove", "lint", "narrate"] },
   {
     name: "latent-press-comics",
-    guides: ["SERIES.md", "SCRIPT-READER.md", "FIRST-READER.md"],
+    guides: ["SCRIPT-READER.md", "SHEET-READER.md", "FIRST-READER.md", "guides", ...["story", "quiet", "strip", "fact", "memoir", "children", "wordless", "adaptation", "series"].map((guide) => `guides/${guide}.md`)],
     scripts: ["api", "skill", ...SHARED, "comic", "episode", "lettering", "picture", "proof"],
     copies: SHARED,
     lettering: "scripts/lettering.css",

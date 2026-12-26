@@ -138,18 +138,20 @@ const commands = {
     const summary = textFrom(rest, 'Provide a recap or --file FILE').trim().replace(/\s+/g, ' ');
     if (!summary) throw new Error('Empty recap.');
     const { book } = await api('GET', `/books/${slug}`);
-    if (book.status !== 'draft') throw new Error('Already published. Leave the notes alone.');
+    const live = book.status === 'published';
+    if (live && book.format !== 'comic') throw new Error('Already published. Leave the notes alone.');
     const { docs, total, saved, next, complete } = await progress(slug);
     if (!total || !saved.has(number) || number > total) throw new Error('Check the plan and upload this chapter before checkpointing.');
     const story = (docs.story_so_far || '').trimEnd();
     const line = `Chapter ${number}: ${summary}`;
     const pattern = recapLine(number);
     const recap = pattern.test(story) ? story.replace(pattern, () => line) : [story, line].filter(Boolean).join('\n\n');
-    const status = statusWith(docs.status, { current_chapter: next, status: 'writing' });
+    const status = statusWith(docs.status, { current_chapter: next, status: live ? 'published' : 'writing' });
     // Recap first. If status fails, resume detects the stale chapter pointer.
     if (recap !== story) await api('PUT', `/books/${slug}/documents`, { type: 'story_so_far', content: recap });
     if (status !== docs.status) await api('PUT', `/books/${slug}/documents`, { type: 'status', content: status });
     console.log(`Saved notes for ${chapterLink(slug, { number })}`);
+    if (live) return console.log('This comic is published, so the episode is already in front of readers.');
     console.log(complete ? `Review the complete manuscript and revise it. ${firstReaderSteps(book)} If publication was requested, run publish ${slug}.` : `Next chapter: ${next}`);
   },
 

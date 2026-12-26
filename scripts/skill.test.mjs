@@ -134,6 +134,16 @@ test('a revised chapter replaces its recap and keeps the chapter pointer', () =>
   assert.match(result.stdout, /Next chapter: 2/);
 });
 
+test('a published comic still takes a recap, a published book does not', () => {
+  const published = (format) => run(['checkpoint', 'story', '1', 'Revised.'], { books: [{ ...draft, status: 'published', format }] });
+  const comic = published('comic');
+  assert.equal(comic.status, 0, comic.stderr);
+  assert.match(comic.stdout, /Chapter 1: Revised\.[\s\S]+status: published/);
+  const book = published('prose');
+  assert.match(book.stderr, /Already published/);
+  assert.doesNotMatch(book.stdout, /WRITE/);
+});
+
 test('bulk uploads with stale numbered recaps recover before final publication', () => {
   const chapters = [1, 2, 3].map(number => ({ number }));
   const state = { chapters, docs: { ...docs, status: status.replace('chapter: 2', 'chapter: 4') } };

@@ -13,6 +13,7 @@ const LIMITS = {
 };
 const COMFORT = { imageWidth: 1000, balloonWords: 25, panelWords: 45, textsPerPanel: 3, wordlessFrom: 12 };
 const GAPS = ['none', 'small', 'medium', 'large'];
+const COMIC_KINDS = { story: 'a story', quiet: 'a quiet comic', strip: 'a strip', fact: 'a true account', memoir: 'a memoir' };
 const KINDS = ['speech', 'thought', 'caption', 'sound'];
 const SPOKEN = ['speech', 'thought'];
 const IMAGE = /\.(png|jpe?g|webp)$/i;
@@ -31,6 +32,7 @@ function readEpisode(file) {
   const panels = Array.isArray(episode.panels) ? episode.panels : [];
   return {
     title: typeof episode.title === 'string' ? episode.title.trim() : '',
+    kind: episode.kind ?? 'story',
     panels: panels.map((panel) => {
       const file = typeof panel.image === 'string' ? path.resolve(dir, panel.image) : null;
       const size = file && fs.existsSync(file) ? sizeOf(fs.readFileSync(file)) : null;
@@ -53,14 +55,14 @@ function checkText(text, errors) {
   }
 }
 
-function checkPanel(panel) {
+function checkPanel(panel, rough) {
   const errors = [];
   const warnings = [];
   if (!panel.file || !IMAGE.test(panel.file)) errors.push('image must be a png, jpg or webp file');
   else if (!fs.existsSync(panel.file)) errors.push(`no such image: ${panel.image}`);
   else if (fs.statSync(panel.file).size > LIMITS.imageBytes) errors.push(`${panel.image} is over 5 MB`);
   else if (!panel.size) errors.push(`${panel.image} is damaged, or is not the format its name says`);
-  else if (panel.size.width < COMFORT.imageWidth) warnings.push(`${panel.image} is ${panel.size.width} pixels wide and will look soft. Aim for ${COMFORT.imageWidth}`);
+  else if (!rough && panel.size.width < COMFORT.imageWidth) warnings.push(`${panel.image} is ${panel.size.width} pixels wide and will look soft. Aim for ${COMFORT.imageWidth}`);
 
   if (typeof panel.alt !== 'string' || !panel.alt.trim()) errors.push('alt is missing');
   else if (panel.alt.length > LIMITS.altChars) errors.push(`alt has ${panel.alt.length} characters, the limit is ${LIMITS.altChars}`);
@@ -83,14 +85,15 @@ function checkPanel(panel) {
   return { errors, warnings };
 }
 
-function checkEpisode(episode) {
+function checkEpisode(episode, { rough = false } = {}) {
   const errors = [];
   const warnings = [];
   if (!episode.title) errors.push('title is missing');
+  if (!Object.hasOwn(COMIC_KINDS, episode.kind)) errors.push(`kind "${episode.kind}" is not one of ${Object.keys(COMIC_KINDS).join(', ')}`);
   if (!episode.panels.length) errors.push('there are no panels');
   if (episode.panels.length > LIMITS.panels) errors.push(`${episode.panels.length} panels, the limit is ${LIMITS.panels}`);
   episode.panels.forEach((panel, i) => {
-    const found = checkPanel(panel);
+    const found = checkPanel(panel, rough);
     errors.push(...found.errors.map((message) => `panel ${i + 1}: ${message}`));
     warnings.push(...found.warnings.map((message) => `panel ${i + 1}: ${message}`));
   });
@@ -100,4 +103,4 @@ function checkEpisode(episode) {
   return { errors, warnings };
 }
 
-module.exports = { readEpisode, checkEpisode };
+module.exports = { COMIC_KINDS, readEpisode, checkEpisode };

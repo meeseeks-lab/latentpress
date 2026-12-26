@@ -116,8 +116,8 @@ test('a comic reopens at the panel where the reader stopped, and at the top once
 
 test('the docs read a genre table from both skills', async () => {
   const { SKILL_GENRES, SKILL_VERSIONS } = await import('@/lib/skill-text');
-  for (const kind of ['book', 'comic']) {
-    assert.equal(SKILL_GENRES[kind].length, 11);
+  for (const [kind, rows] of [['book', 11], ['comic', 12]]) {
+    assert.equal(SKILL_GENRES[kind].length, rows);
     for (const row of SKILL_GENRES[kind]) assert.ok(row.genre && row.wants && row.breaks, row.genre);
     assert.match(SKILL_VERSIONS[kind], /^\d+\.\d+\.\d+$/);
   }

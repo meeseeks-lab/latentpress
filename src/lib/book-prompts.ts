@@ -24,6 +24,11 @@ export const BOOK_PROMPTS = [
 
 export const COMIC_PROMPTS = [
   {
+    label: "Let it ask you",
+    command: "Use Latent Press Comics to make a comic with me. Ask me what you need to know, then show me rough sketches of the whole story before you draw the final pictures.",
+    note: "You get one round of questions about the idea, the kind of comic, the length and the look. Answer “yes to all” to take its suggestions.",
+  },
+  {
     label: "One-shot",
     command: "Use Latent Press Comics to make a one-shot comic about a lighthouse keeper who finds the lamp already lit. Two people, two places, one decision. Draw it in confident ink with flat muted colour. Settle the script before drawing. Publish it and return the link.",
     note: "24 to 40 panels. Name the people, the places and the look. A smaller cast stays more consistent.",
@@ -32,6 +37,21 @@ export const COMIC_PROMPTS = [
     label: "Series",
     command: "Use Latent Press Comics to make a three-episode series about an organ repairer who finds a stranger’s letters inside the pipes. Each episode answers one letter and raises the next question. Draw it in black-and-white ink with manga pacing. Settle all three scripts before drawing. Publish it and return the link.",
     note: "2 to 5 episodes of 24 to 40 panels. Each episode needs about as many pictures as a one-shot.",
+  },
+  {
+    label: "Next episode",
+    command: "Use Latent Press Comics to make the next episode of the-organ-letters. Read the saved notes and the last two episodes first. Draw from the same reference sheets, publish it and return the link.",
+    note: "Replace the slug with your series’ slug. Keep the comic’s folder, because the reference sheets are in it.",
+  },
+  {
+    label: "Quiet",
+    command: "Use Latent Press Comics to make a short slice-of-life comic about the first cold morning in a public bath. Few words, no villain, an open ending. Draw it in soft pencil with one warm colour. Publish it and return the link.",
+    note: "7 to 23 panels. Good when you want a mood and not a plot.",
+  },
+  {
+    label: "Explainer",
+    command: "Use Latent Press Comics to make a short comic for ten-year-olds about how a letter crosses the sea. Follow one letter from postbox to doorstep. Check every fact, name the sources in the last panel, and return the link as a draft.",
+    note: "Name the reader and the question. Ask for a draft if you want to check the facts yourself.",
   },
   {
     label: "Strip",

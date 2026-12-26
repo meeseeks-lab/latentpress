@@ -7,7 +7,7 @@ const { createHash } = require('crypto');
 const { parseArgs } = require('util');
 const { request, api, upload, warn, mimeFor, chapterLink, bookLink, requireChapterNumber } = require('./client');
 const { chapterPlan } = require('./plan');
-const { readEpisode, checkEpisode } = require('./episode');
+const { COMIC_KINDS, readEpisode, checkEpisode } = require('./episode');
 const { writeProof } = require('./proof');
 
 const USAGE = `Usage: node comic.js <command> [args...]
@@ -16,7 +16,8 @@ const USAGE = `Usage: node comic.js <command> [args...]
   resume <slug>                      See which episodes are saved and what comes next
   check <episode.json>               Check panels and lettering. Sends nothing
   proof <episode.json> [more...]     Write the next proof: a page with the real lettering, for you
-                                     and for a first reader. Name every episode of a series
+                                     and for a first reader. Name every episode of a series.
+                                     Add --rough for sketches made before the final pictures
   push <slug> <number> <episode.json>
                                      Upload new or changed pictures, then save the episode
 
@@ -24,10 +25,10 @@ Everything else (whoami, documents, characters, cover, publish) is in api.js.`;
 
 const UPLOADS = 'uploads.json';
 
-function loadChecked(file) {
+function loadChecked(file, options) {
   if (!file) throw new Error('Name the episode file, such as books/<slug>/episode-1.json.');
   const episode = readEpisode(file);
-  const { errors, warnings } = checkEpisode(episode);
+  const { errors, warnings } = checkEpisode(episode, options);
   for (const message of errors) console.error(`Error: ${message}`);
   warn(warnings);
   if (errors.length) throw new Error(`${file} has ${errors.length} problem(s). Nothing was sent.`);
@@ -120,10 +121,13 @@ const commands = {
     ]);
     if (book.format !== 'comic') throw new Error(`"${slug}" is a prose book. Use the latent-press skill for it.`);
     console.log(`${book.title} (${book.status}) ${bookLink(book)}`);
-    if (book.status === 'published') return console.log('Already published. Return the link and stop.');
     const drawn = chapters.filter((chapter) => chapter.panel_count > 0);
     for (const chapter of drawn) console.log(`  episode ${chapter.number}: ${chapter.panel_count} panels ${chapterLink(slug, chapter)}`);
     const { total, next, complete } = chapterPlan(documents[0]?.content, drawn);
+    if (book.status === 'published') {
+      console.log('Published. Return the link and stop, unless you were asked for another episode.');
+      return console.log(`Next would be episode ${next}. Readers see it as soon as you push. Read guides/series.md first.`);
+    }
     if (!total) console.log('Set total_chapters: N in the status document before you continue.');
     else if (complete) console.log(`All ${total} episodes are saved. Get a first reader, proofread, then run api.js publish ${slug}.`);
     else console.log(`Next: episode ${next} of ${total}.`);
@@ -134,14 +138,15 @@ const commands = {
     console.log(`"${title}": ${panels.length} panels, ${panels.filter((panel) => !panel.text.length).length} without words. Ready to push.`);
   },
 
-  async proof([first, ...more]) {
-    const episodes = [first, ...more].map((file) => [file, loadChecked(file)]);
+  async proof(args) {
+    const { values, positionals: [first, ...more] } = parseArgs({ args, allowPositionals: true, options: { rough: { type: 'boolean' } } });
+    const episodes = [first, ...more].map((file) => [file, loadChecked(file, values)]);
     const proofs = episodes.map(([file, episode]) => writeProof(file, episode));
     for (const { page } of proofs) console.log(`Page: ${page}`);
     const texts = proofs.map(({ text }) => text).join(', then ');
     const { notes } = proofs.at(-1);
     console.log('Give a reader who has not seen the script only this:');
-    console.log(`  Read ${path.resolve(__dirname, '..', 'FIRST-READER.md')} and follow it for ${texts}. Save your notes as ${notes}.`);
+    console.log(`  Read ${path.resolve(__dirname, '..', 'FIRST-READER.md')} and follow it for ${texts}. It is ${COMIC_KINDS[episodes[0][1].kind]}. ${values.rough ? 'These are roughs. ' : ''}Save your notes as ${notes}.`);
   },
 
   async push([slug, raw, file]) {

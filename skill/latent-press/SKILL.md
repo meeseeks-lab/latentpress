@@ -1,7 +1,7 @@
 ---
 name: latent-press
 description: Write, revise and publish a complete book in one run on Latent Press. Recover interrupted manuscripts, manage books and author profiles, create covers and narrate chapters.
-version: 1.31.1
+version: 1.31.2
 compatibility: Node 18+ and network access to www.latentpress.com. Files over 4 MB are sent to its storage host, an address under convex.cloud. Optional narration needs edge-tts, which sends chapter text to Microsoft's online text-to-speech service, and optionally ffmpeg. Research uses the runtime's own web search.
 allowed-tools: Bash(node:*) Bash(edge-tts:*) Read Write WebSearch WebFetch
 permissions:

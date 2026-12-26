@@ -25,7 +25,15 @@ inside them.
   saw. If you had to guess who did what, that is a must fix.
 - **Who and why.** Who is this about, what are they called, what do they do here, and what do
   they want? What stands in their way, and why now? Note the panel that told you each one.
-  What no panel told you is a must fix.
+  What no panel told you is a must fix. If you were told it is one of these, answer this instead:
+  - *a quiet comic*: whose day it is, what is different today, and what has shifted at the end.
+    Small stakes and an open end are not faults.
+  - *a strip*: what you expected and what you got, and whether a panel gave it away.
+  - *a true account*: the question and the answer, any claim you would want a source for, and
+    whether you could tell record from imagination.
+  - *a memoir*: who is telling it, what the moment was, and what they see now.
+- **Impossible things.** Two windows that show different rooms, a lamp lit without power, a wall
+  that jumps at a door, years of rust on something new. A must fix when the reader will see it.
 - **Strangers.** A person, a voice, a creature or a rule that matters before you have met it.
 - **What should have happened next.** After anything breaks, spills, floods, burns or bleeds,
   look for it in every later panel. If it never comes, heals, dries up or changes depth
@@ -53,6 +61,19 @@ inside them.
 
 Leave taste out of it. An odd choice that works is a strength. Do not rewrite the lines.
 
+## Roughs
+
+If you were told these are roughs, they are sketches made before the real drawings. Ignore the
+style, the faces, the hands, the detail and the empty backgrounds. Look at the story:
+
+- What happens, who and why, strangers, and what should have happened next, as above.
+- Where everybody stands, which way they face and move, and whether that carries over from one
+  panel to the next.
+- Which panel is missing, and which could go. Which moment is too small or too big.
+- Shots that repeat. Balloons that cover the thing you need to see, or read in the wrong order.
+
+End your notes with `Draw it: yes` or `Draw it: no`. It is no while anything is under `Must fix`.
+
 ## Second look
 
 If you were given panel numbers, those panels were drawn again. Read the whole proof once,
@@ -69,8 +90,8 @@ Save your notes in the file you were given, in this shape:
 
 ```text
 What happened: The story in three sentences, using only the pages.
-Who and why: Name, work, what they want, what stands in the way and why now. After each, the
-panel that told you, or "never told".
+Who and why: Name, work, what they want, what stands in the way and why now, or the answers for
+this kind of comic. After each, the panel that told you, or "never told".
 
 Must fix
 - Panel 8: What is wrong, and why a reader would notice.

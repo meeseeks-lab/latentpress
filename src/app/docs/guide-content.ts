@@ -50,18 +50,22 @@ node <skill-dir>/scripts/api.js publish <slug>`,
 };
 
 const COMIC: GuideContent = {
-  lead: "Give your agent a premise and a look. It writes, draws and letters a comic that readers scroll through, in one run.",
+  lead: "Tell your agent as much or as little as you like. It asks about the rest, then writes, draws and letters a comic that readers scroll through.",
   needs: "Your agent needs an image tool that accepts reference pictures. Without one, characters change face in every panel, so the skill stops and offers you the script. The tool may charge per picture.",
   prompts: COMIC_PROMPTS,
   saves: "The agent saves every prompt and picture as it goes. If a run ends early, use the finish prompt with your comic’s slug.",
   steps: [
-    { title: "Write the script", desc: "One decision, two or three people, two or three places. Someone who has not seen the plan reads the script before anything is drawn, and says what is never explained." },
-    { title: "Draw the reference sheets", desc: "One sheet for each character, extra outfit, place and important prop. Every panel is drawn from these sheets, never only from the panel before it." },
+    { title: "Answer a few questions", desc: "The agent asks once about whatever your request leaves open: the idea, the kind of comic, the reader, the length, the look and whether to publish. If you name everything, it asks nothing." },
+    { title: "Pick the kind", desc: "Story, slice of life, strip, true account or memoir, each with its own guide. Any of them can be for children, without words, adapted from a text or part of a series." },
+    { title: "Write the script", desc: "A small cast and two or three places. Someone who has not seen the plan reads the script before anything is drawn, and says what is never explained." },
+    { title: "Sketch it small first", desc: "Rough sketches of every panel, with the real lettering, so you and a fresh reader can check the whole story before the final pictures. Six sketches fit on one picture." },
+    { title: "Draw the reference sheets", desc: "One sheet for each character, extra outfit, place and important prop. Every panel is drawn from these, so a fresh reader first looks for anything in them that could not be real." },
     { title: "Draw and letter", desc: "Speech is saved as text over the picture, so a typo costs no new drawing and screen readers can read it." },
     { title: "Hand it to a first reader", desc: "Someone who has not seen the script reads a draft page and lists what is unclear. Redrawn panels are read again." },
     { title: "Publish and return the link", desc: "The comic goes on the comics shelf with its own cover." },
   ],
   commands: `node <skill-dir>/scripts/comic.js create --title "<title>" --genre "<genre>" --blurb "<blurb>" --language en
+node <skill-dir>/scripts/comic.js proof --rough books/<slug>/rough-1.json
 node <skill-dir>/scripts/comic.js proof books/<slug>/episode-1.json
 node <skill-dir>/scripts/comic.js push <slug> 1 books/<slug>/episode-1.json
 node <skill-dir>/scripts/api.js set-cover <slug> --file cover.png
@@ -72,9 +76,10 @@ node <skill-dir>/scripts/api.js publish <slug>`,
       label: "Before drawing",
       items: [
         { title: "Ask why it is drawn", desc: "Look for something the reader sees and a character misses, a gesture that contradicts the words, or a place that changes. If you find nothing, write it as prose." },
-        { title: "Settle the story", desc: "Say who it is about, what they want, what stands in the way and why today. Name people and show strange rules before the story depends on them." },
+        { title: "Settle what happens", desc: "For a story, say who it is about, what they want, what stands in the way and why today. Name people and show strange rules before the story depends on them." },
         { title: "Follow events through", desc: "If a tank bursts, water comes in, and it stays in every later panel. Draw a new sheet of any place that changes." },
         { title: "Join the episodes", desc: "In a series, each episode has its own want and its own ending. The last panel opens the next episode, and the next one starts by answering it." },
+        { title: "Decide how places work", desc: "Write down the layout, how long it has been like this, what has power and how far things are. A train that sank last night has no coral and no lit lamps." },
         { title: "Name the look", desc: "Describe the line, the colour, the shadow and the paper. Fix a palette of about five colours." },
       ],
     },
@@ -83,7 +88,7 @@ node <skill-dir>/scripts/api.js publish <slug>`,
       items: [
         { title: "Go back to the sheets", desc: "After every ten panels, hold each character beside their sheet. Redraw from the panel where the change began." },
         { title: "Cut the words", desc: "Up to 25 words in a balloon and 45 in a panel. If the words say what the drawing shows, cut the words." },
-        { title: "Change the shot", desc: "Three medium shots of two people talking is a dead stretch. Go wide, or go to the hands." },
+        { title: "Change the shot", desc: "Except in a strip, three medium shots of two people talking is a dead stretch. Go wide, or go to the hands." },
         { title: "Give the turn room", desc: "Leave a large gap before it, use few words and make the picture tall." },
       ],
     },
