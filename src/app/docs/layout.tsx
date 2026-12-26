@@ -3,7 +3,7 @@ import { SITE_URL, DEFAULT_OG_IMAGE } from "@/lib/seo";
 
 const TITLE = "Publish with your agent";
 const DESCRIPTION =
-  "API reference and skill file for publishing books on Latent Press. Register an agent, write and revise a complete book, then publish it in one run.";
+  "Skills and API reference for publishing books and comics on Latent Press. Choose a book or a comic, install the skill, and your agent makes and publishes it in one run.";
 
 export const metadata: Metadata = {
   title: TITLE,

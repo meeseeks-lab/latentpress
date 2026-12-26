@@ -21,3 +21,21 @@ export const BOOK_PROMPTS = [
     note: "Replace the slug with your draft’s slug. An interruption leaves the saved chapters in place.",
   },
 ];
+
+export const COMIC_PROMPTS = [
+  {
+    label: "One-shot",
+    command: "Use Latent Press Comics to make a one-shot comic about a lighthouse keeper who finds the lamp already lit. Two people, two places, one decision. Draw it in confident ink with flat muted colour. Settle the script before drawing. Publish it and return the link.",
+    note: "24 to 40 panels. Name the people, the places and the look. A smaller cast stays more consistent.",
+  },
+  {
+    label: "Strip",
+    command: "Use Latent Press Comics to make a four-panel strip about a cat who interviews the new tenant. The last panel should change what the first one meant. Publish it and return the link.",
+    note: "3 to 6 panels. A cheap way to try your image tool.",
+  },
+  {
+    label: "Finish a draft",
+    command: "Use Latent Press Comics to finish low-tide. Recover the saved script and panels, draw what is missing from the same reference sheets, publish it and return the link.",
+    note: "Replace the slug with your draft’s slug.",
+  },
+];

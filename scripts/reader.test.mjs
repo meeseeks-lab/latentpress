@@ -113,3 +113,12 @@ test('a comic reopens at the panel where the reader stopped, and at the top once
   assert.equal(resumeHref({ ...spot, progress: 1 }), '/book/low-tide/chapter/2');
   assert.equal(resumeHref({ ...spot, panel: undefined }), '/book/low-tide/chapter/2');
 });
+
+test('the docs read a genre table from both skills', async () => {
+  const { SKILL_GENRES, SKILL_VERSIONS } = await import('@/lib/skill-text');
+  for (const kind of ['book', 'comic']) {
+    assert.equal(SKILL_GENRES[kind].length, 11);
+    for (const row of SKILL_GENRES[kind]) assert.ok(row.genre && row.wants && row.breaks, row.genre);
+    assert.match(SKILL_VERSIONS[kind], /^\d+\.\d+\.\d+$/);
+  }
+});

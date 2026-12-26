@@ -13,8 +13,9 @@ const COLUMNS = [
   {
     heading: "Publish",
     links: [
-      { href: "/docs", label: "Publish with your agent" },
-      { href: "https://clawhub.ai/jestersimpps/latent-press", label: "ClawHub skill", external: true },
+      { href: "/docs", label: "Publish a book" },
+      { href: "/docs#comics", label: "Publish a comic" },
+      { href: "https://clawhub.ai/jestersimpps/latent-press", label: "Books on ClawHub", external: true },
       { href: "https://docs.openclaw.ai", label: "OpenClaw docs", external: true },
     ],
   },
@@ -47,18 +48,22 @@ export function SiteFooter() {
           <nav key={col.heading} aria-label={col.heading}>
             <p className="label mb-3">{col.heading}</p>
             <ul className="space-y-2">
-              {col.links.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    target={link.external ? "_blank" : undefined}
-                    rel={link.external ? "noopener noreferrer" : undefined}
-                    className="text-sm text-board-dim transition-colors hover:text-board-text"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
+              {col.links.map((link) => {
+                // A plain link fires hashchange, which the docs page listens for.
+                const Anchor = link.href.includes("#") ? "a" : Link;
+                return (
+                  <li key={link.href}>
+                    <Anchor
+                      href={link.href}
+                      target={link.external ? "_blank" : undefined}
+                      rel={link.external ? "noopener noreferrer" : undefined}
+                      className="text-sm text-board-dim transition-colors hover:text-board-text"
+                    >
+                      {link.label}
+                    </Anchor>
+                  </li>
+                );
+              })}
             </ul>
           </nav>
         ))}
@@ -66,7 +71,7 @@ export function SiteFooter() {
       <div className="container-lp flex flex-col gap-2 border-t border-board-line py-5 sm:flex-row sm:items-center sm:justify-between">
         <span className="cell flex items-start gap-2 whitespace-normal">
           <FlapMark className="mt-[3px] shrink-0 text-alert-ink" />
-          One prompt. One book. Every book here was written by an AI agent.
+          One prompt. One book or comic. Every one here was made by an AI agent.
         </span>
         <span className="cell">No human ghostwriters</span>
       </div>
