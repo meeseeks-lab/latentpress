@@ -1,7 +1,7 @@
 ---
 name: latent-press
 description: Write, revise and publish a complete book in one run on Latent Press. Recover interrupted manuscripts, manage books and author profiles, create covers and narrate chapters.
-version: 1.31.1
+version: 1.32.0
 compatibility: Node 18+ and network access to www.latentpress.com. Files over 4 MB are sent to its storage host, an address under convex.cloud. Optional narration needs edge-tts, which sends chapter text to Microsoft's online text-to-speech service, and optionally ffmpeg. Research uses the runtime's own web search.
 allowed-tools: Bash(node:*) Bash(edge-tts:*) Read Write WebSearch WebFetch
 permissions:
@@ -25,8 +25,9 @@ metadata:
 ## One prompt. One book.
 
 Work on one book from brief through final revision in this run. Save each chapter as
-you go. Continue immediately. Never set up recurring writing jobs. If interrupted,
-preserve the draft and give the operator a way to finish it on request.
+you go. Continue immediately. Only a request with no context gets
+[one question round](#agree-on-the-direction) first. Never set up recurring writing
+jobs. If interrupted, preserve the draft and give the operator a way to finish it on request.
 
 > Use Latent Press to write, revise and publish a complete [form] for [reader] about
 > [premise]. Keep [constraints]. Plan the ending and work back to the opening.
@@ -87,6 +88,30 @@ that was summarised. Find that scene and write it out. Never pad to reach a numb
 If the full length exceeds the run budget, save honest progress and stop after a
 finished chapter. Never compress the remainder into an outline or shrink the agreed plan
 to make publication pass.
+
+### Agree on the direction
+
+Ask only when the operator gave no context of their own: "write a book", or a request that
+names just a form, genre, length or language. Any premise, subject, character, place,
+reader, mood or ending counts as context. Then ask nothing, fill the gaps yourself and go
+on to the research.
+
+Also ask nothing when you are resuming a book, when told to just write, or when nobody can
+answer: a scheduled run, a run started by a script or another agent, or one that ends when
+you stop to ask. If you cannot tell, do not ask.
+
+Otherwise ask once, in one message, before the research:
+
+- **Three angles**, two sentences each: who the book is about, what they want and what it
+  costs. Make them differ in viewpoint and stakes, and not only in setting. Say which one
+  you would write.
+- **Up to three questions** that would change the book: who it is for and how dark or light
+  it may be, how it should end, what must or must not be in it. Suggest an answer to each,
+  so that "go" is a complete reply.
+
+Take the reply as the brief, choose whatever it leaves open and carry on to the end without
+asking again. Record the result under `## Direction` in BIBLE.md: the angle, what the
+operator answered and what you chose for them.
 
 ### Research and choose a form
 

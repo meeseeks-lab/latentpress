@@ -380,7 +380,8 @@ ${BOOK_PROMPTS.map(p => "- " + p.command).join("\n")}
 1. Verify the author. For an existing book, match its exact slug or title, run
    \`api.js resume <slug>\` and repair missing notes from the saved chapters.
    Stop if already published. Never guess which of several drafts to change.
-2. Choose a reader and an angle. Research the brief on the web. Plan a novel or a
+2. Choose a reader and an angle. Only if the request gave no context at all and someone
+   is there to answer, offer three angles and ask once. Research the brief on the web. Plan a novel or a
    nonfiction book as 8-15 chapters of 3,000-5,000 words unless asked for less. For fiction, write a sheet for
    each main character in the bible before the outline (want, reason, obstacle,
    change), then register each one with \`api.js add-character\` and a spoiler-free
