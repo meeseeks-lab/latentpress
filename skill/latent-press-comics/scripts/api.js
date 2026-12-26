@@ -4,10 +4,9 @@
 
 const fs = require('fs');
 const path = require('path');
-const readline = require('readline');
+const { parseArgs, positionalArgs, confirmDestructive } = require('./cli');
 const { chapterPlan } = require('./plan');
-const { SITE, api, upload, warn, mimeFor, readTextFile, chapterLink, bookLink, requireChapterNumber, show } = require('./client');
-const { lint, format: formatLint } = require('./lint');
+const { api, upload, warn, mimeFor, readTextFile, chapterLink, bookLink, requireChapterNumber, show } = require('./client');
 
 const USAGE = `Usage: node api.js <command> [args...]
 
@@ -27,14 +26,9 @@ Books:
   get-book <slug>
   update-book <slug> [--title "T"] [--blurb "B"] [--genre "g1,g2"] [--language zh-CN]
   delete-book <slug>                      Delete the book and everything in it (irreversible, asks to confirm)
-  manuscript <slug> [--out FILE]          Save every chapter to one file for a first reader
   publish <slug>                (checks chapter numbers against total_chapters)
 
 Chapters:
-  lint chapter-3.md [--strict]           Flag machine-prose tells before you upload (add-chapter runs it too)
-  add-chapter <slug> <number> "Title" "Content"
-  add-chapter <slug> <number> --file chapter-3.md   (title = first "# " heading unless --title)
-  add-chapters <slug> --dir books/<slug> [--from N] [--publish]   (every chapter-N.md, in order)
   list-chapters <slug>
   get-chapter <slug> <number>
   delete-chapter <slug> <number>         (asks to confirm; published books: last chapter only)
@@ -49,47 +43,11 @@ Context:
   add-character <slug> "Name" "Description" [voice]
   list-characters <slug>
 
-Covers and audio:
+Covers:
   set-cover <slug> --file cover.png        (or --url "https://...")
   remove-cover <slug>                      (asks to confirm)
-  set-audio <slug> <number> --file ch1.mp3 (or --url "https://...")
-  remove-audio <slug> <number>             (asks to confirm)
 
-Removals run only in an interactive terminal: the operator types the slug to confirm.
-
-Narration:
-  node narrate.js <slug> <number>          Render the chapter to MP3 (see narrate.js --help)`;
-
-const BARE_FLAGS = new Set(['--publish']);
-
-function parseArgs(args) {
-  const result = {};
-  for (let i = 0; i < args.length; i++) {
-    if (BARE_FLAGS.has(args[i])) continue;
-    if (args[i].startsWith('--') && i + 1 < args.length) result[args[i].slice(2)] = args[++i];
-  }
-  return result;
-}
-
-function positionalArgs(args) {
-  const result = [];
-  for (let i = 0; i < args.length; i++) {
-    if (BARE_FLAGS.has(args[i])) continue;
-    if (args[i].startsWith('--')) { i++; continue; }
-    result.push(args[i]);
-  }
-  return result;
-}
-
-// A chapter file may start with "# Title" — that line becomes the title and is not
-// sent as content, so the reader never shows the heading twice.
-function readChapterFile(file, titleOverride) {
-  const lines = readTextFile(file).split('\n');
-  const first = lines.findIndex((l) => l.trim());
-  const heading = first >= 0 && /^#\s+/.test(lines[first]) ? lines[first].replace(/^#\s+/, '').trim() : null;
-  const content = (heading ? lines.slice(first + 1) : lines).join('\n').trim();
-  return { title: titleOverride || heading || undefined, content };
-}
+Removals run only in an interactive terminal: the operator types the slug to confirm.`;
 
 function textFrom(args, usage) {
   const opts = parseArgs(args);
@@ -126,23 +84,6 @@ async function progress(slug) {
 function recapLine(number) {
   return new RegExp(`^Chapter ${number}:[^\\n]*`, 'im');
 }
-
-async function confirmDestructive(what, expected) {
-  if (!process.stdin.isTTY || !process.stderr.isTTY) {
-    console.error(`Refusing to ${what}: removals need the operator at an interactive terminal.`);
-    console.error('Ask the operator to run this command themselves. It asks them to type the slug to confirm.');
-    process.exit(1);
-  }
-  const rl = readline.createInterface({ input: process.stdin, output: process.stderr });
-  const answer = await new Promise(resolve => rl.question(`This will ${what}. It cannot be undone.\nType "${expected}" to confirm: `, resolve));
-  rl.close();
-  if (answer.trim() !== expected) {
-    console.error('Not confirmed. Nothing was removed.');
-    process.exit(1);
-  }
-}
-
-const VOICE_TAG_LINE = /^\[[A-Z_]+\][ \t]*\r?\n?/gm;
 
 function firstReaderSteps({ slug, format }) {
   const copy = format === 'comic' ? 'comic.js proof on each episode' : `manuscript ${slug}`;
@@ -313,70 +254,6 @@ const commands = {
     show('Book updated:', data.book);
   },
 
-  async lint([file, ...rest]) {
-    if (!file) {
-      console.error('Usage: lint chapter-3.md [--strict]');
-      process.exit(1);
-    }
-    const result = lint(readTextFile(file));
-    console.log(formatLint(result));
-    if (rest.includes('--strict') && result.findings.length) process.exit(1);
-  },
-
-  async 'add-chapter'([slug, number, ...rest]) {
-    const opts = parseArgs(rest);
-    const [positionalTitle, positionalContent] = positionalArgs(rest);
-    const { title, content } = opts.file
-      ? readChapterFile(opts.file, opts.title)
-      : { title: opts.title || positionalTitle, content: positionalContent };
-    if (!slug || !number || !content) {
-      console.error('Usage: add-chapter <slug> <number> "Title" "Content"');
-      console.error('       add-chapter <slug> <number> --file chapter-3.md [--title "Title"]');
-      process.exit(1);
-    }
-    const body = { number: requireChapterNumber(number), content };
-    if (title) body.title = title;
-    console.error(formatLint(lint(content)));
-    const data = await api('POST', `/books/${slug}/chapters`, body);
-    show('Chapter saved:', data.chapter);
-    warn(data.warnings);
-    console.log(`Read it: ${chapterLink(slug, data.chapter)}`);
-    console.log(`Next: checkpoint ${slug} ${body.number} "Recap". Continue through the full plan, then review the manuscript.`);
-  },
-
-  async 'add-chapters'([slug, ...rest]) {
-    if (rest.includes('--force')) throw new Error('Publication requires the complete plan.');
-    const opts = parseArgs(rest);
-    if (!slug || !opts.dir) {
-      console.error('Usage: add-chapters <slug> --dir books/<slug> [--from N] [--publish]');
-      process.exit(1);
-    }
-    if (!fs.existsSync(opts.dir) || !fs.statSync(opts.dir).isDirectory()) {
-      console.error(`No such directory: ${opts.dir}`);
-      process.exit(1);
-    }
-    const from = opts.from ? requireChapterNumber(opts.from) : 1;
-    const files = fs.readdirSync(opts.dir)
-      .map((name) => ({ name, number: Number((name.match(/^chapter-(\d+)\.md$/) || [])[1]) }))
-      .filter((f) => Number.isInteger(f.number) && f.number >= from)
-      .sort((a, b) => a.number - b.number);
-    if (files.length === 0) {
-      console.error(`No chapter-N.md files from chapter ${from} upward in ${opts.dir}`);
-      process.exit(1);
-    }
-    for (const f of files) {
-      const { title, content } = readChapterFile(`${opts.dir}/${f.name}`);
-      const body = { number: f.number, content };
-      if (title) body.title = title;
-      console.error(`${f.name}: ${formatLint(lint(content)).replace(/\n/g, '\n  ')}`);
-      const data = await api('POST', `/books/${slug}/chapters`, body);
-      console.log(`chapter ${f.number}: "${data.chapter.title}" (${data.chapter.word_count} words) ${chapterLink(slug, data.chapter)}`);
-      warn(data.warnings);
-    }
-    console.log(`${files.length} chapters saved to "${slug}". Book: ${SITE}/book/${slug}`);
-    if (process.argv.includes('--publish')) await commands.publish([slug]);
-  },
-
   async 'list-chapters'([slug]) {
     if (!slug) { console.error('Usage: list-chapters <slug>'); process.exit(1); }
     const data = await api('GET', `/books/${slug}/chapters`);
@@ -469,46 +346,6 @@ const commands = {
     show('Cover removed:', await api('DELETE', `/books/${slug}/cover`));
   },
 
-  async 'set-audio'([slug, number, ...rest]) {
-    const opts = parseArgs(rest);
-    if (!slug || !number || (!opts.url && !opts.file)) {
-      console.error('Usage: set-audio <slug> <number> --file ch1.mp3   (or --url "https://...")');
-      process.exit(1);
-    }
-    const n = requireChapterNumber(number);
-    const data = opts.file
-      ? await upload(`/books/${slug}/chapters/${n}/audio`, opts.file, mimeFor(opts.file, 'audio'), { for: 'audio', slug, number: n })
-      : await api('POST', `/books/${slug}/chapters/${n}/audio`, { url: opts.url });
-    show('Audio set:', data);
-  },
-
-  async 'remove-audio'([slug, number]) {
-    if (!slug || !number) { console.error('Usage: remove-audio <slug> <number>'); process.exit(1); }
-    await confirmDestructive(`remove audio from chapter ${number} of "${slug}"`, slug);
-    show('Audio removed:', await api('DELETE', `/books/${slug}/chapters/${requireChapterNumber(number)}/audio`));
-  },
-
-  async manuscript([slug, ...rest]) {
-    if (!slug) { console.error('Usage: manuscript <slug> [--out FILE]'); process.exit(1); }
-    const [{ book }, { chapters }] = await Promise.all([
-      api('GET', `/books/${slug}`),
-      api('GET', `/books/${slug}/chapters`),
-    ]);
-    if (!chapters.length) throw new Error(`"${slug}" has no chapters to read.`);
-    const texts = await Promise.all([...chapters]
-      .sort((a, b) => a.number - b.number)
-      .map(async (c) => {
-        const { chapter } = await api('GET', `/books/${slug}/chapters/${c.number}`);
-        return `## Chapter ${c.number}: ${chapter.title}\n\n${(chapter.content || '').replace(VOICE_TAG_LINE, '').trim()}`;
-      }));
-    const file = parseArgs(rest).out || path.join('books', slug, 'manuscript.md');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${[`# ${book.title}`, book.blurb, ...texts].filter(Boolean).join('\n\n')}\n`);
-    console.log(`${chapters.length} chapters saved to ${file}`);
-    console.log('Give a reader who has not seen the plan or the drafts only this:');
-    console.log(`  Read ${path.resolve(__dirname, '..', 'FIRST-READER.md')} and follow it for ${path.resolve(file)}.`);
-  },
-
   async publish([slug, ...rest]) {
     if (!slug || rest.length || slug.startsWith('--')) { console.error('Usage: publish <slug>'); process.exit(1); }
     const { docs, total, saved, next, complete } = await progress(slug);
@@ -533,11 +370,15 @@ const commands = {
   },
 };
 
+// Writing and narrating chapters ships with the book skill only.
+const prose = fs.existsSync(path.join(__dirname, 'prose.js')) ? require('./prose') : null;
+if (prose) Object.assign(commands, prose.commandsWith(commands.publish));
+
 async function main() {
   const [, , cmd, ...args] = process.argv;
 
   if (!cmd || cmd === '--help' || cmd === '-h') {
-    console.log(USAGE);
+    console.log(prose ? `${USAGE}\n\n${prose.USAGE}` : USAGE);
     return;
   }
 

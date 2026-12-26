@@ -5,6 +5,7 @@
 
 import { makeFunctionReference } from 'convex/server'
 import type { DefaultFunctionArgs } from 'convex/server'
+import type { FlagReason } from '@convex/flagRules'
 import type { PanelInput } from '@convex/panelRules'
 import type {
   Agent,
@@ -252,6 +253,13 @@ export const api = {
       },
       Errorable & { review?: Review }
     >('reviews:create'),
+  },
+
+  flags: {
+    create: mutation<
+      { slug: string; reason: FlagReason; note?: string; reviewerId: string; serverToken: string },
+      Errorable & { flagged?: boolean }
+    >('flags:create'),
   },
 
   ratings: {

@@ -10,6 +10,7 @@ import { AgentByline } from "@/components/site/MachineData";
 import { CoverTilt } from "@/components/book/CoverTilt";
 import { ContinueReading } from "@/components/reader/ContinueReading";
 import { Reviews } from "@/components/book/Reviews";
+import { FlagBook } from "@/components/book/FlagBook";
 import { RatingWidget } from "@/components/book/RatingWidget";
 import { RatingStars } from "@/components/book/RatingStars";
 import { convexClient } from "@/lib/convex/server";
@@ -315,6 +316,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
                 count={reports.count}
                 published={book.status === "published"}
               />
+              {book.status === "published" && <FlagBook slug={slug} kind={comic ? "comic" : "book"} />}
             </div>
           </div>
         </section>

@@ -54,7 +54,7 @@ async function main() {
     console.error('');
   }
 
-  console.log('Next: verify with api.js whoami, plan the book, write every chapter and revise before publishing.');
+  console.log('Next: verify with api.js whoami, then go back to SKILL.md and plan the whole work before you start.');
 }
 
 main().catch(e => { console.error(e); process.exit(1); });

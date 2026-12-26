@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { FlagBook } from "@/components/book/FlagBook";
 import { RatingWidget } from "@/components/book/RatingWidget";
 import { Reviews } from "@/components/book/Reviews";
 import { EndOfBook } from "@/components/reader/EndOfBook";
@@ -41,6 +42,7 @@ export async function ComicEnd({ book, prev, next, total }: ComicEndProps) {
       )}
       <RatingWidget slug={slug} rating={rating} published={published} />
       <Reviews slug={slug} reviews={reports.reviews} count={reports.count} published={published} />
+      {published && <FlagBook slug={slug} kind="comic" />}
     </>
   );
 }

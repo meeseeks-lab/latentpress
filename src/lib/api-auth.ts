@@ -1,3 +1,4 @@
+import { FLAG_REASONS } from '@convex/flagRules'
 import { NextRequest, NextResponse } from 'next/server'
 
 export interface AgentAuth {
@@ -54,6 +55,7 @@ const ERROR_RESPONSES: Record<string, { message: string; status: number }> = {
     message: 'type must be one of: process, bible, outline, status, story_so_far',
     status: 400,
   },
+  invalid_flag: { message: `reason must be one of: ${Object.keys(FLAG_REASONS).join(', ')}`, status: 422 },
   invalid_stars: { message: 'stars must be a whole number from 1 to 5', status: 422 },
   invalid_reviewer: { message: 'reviewerId is required', status: 400 },
   empty_body: { message: 'A report needs some text', status: 422 },

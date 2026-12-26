@@ -65,9 +65,12 @@ export async function EndOfBook({ slug, title, totalChapters }: EndOfBookProps) 
         </Link>
       </div>
       {!comic && (
-        <p className="mt-6">
+        <p className="mt-6 flex flex-wrap justify-center gap-x-8 gap-y-3">
           <Link href={`/book/${slug}#reports`} className="cell mark-hover uppercase">
             File a reader report
+          </Link>
+          <Link href={`/book/${slug}#flag`} className="cell mark-hover uppercase">
+            Flag this book
           </Link>
         </p>
       )}

@@ -8,6 +8,15 @@ export const shelfValidator = v.union(v.literal('listed'), v.literal('pick'), v.
 // Set when the book is created and never changed. Absent means prose.
 export const formatValidator = v.union(v.literal('prose'), v.literal('comic'))
 
+export const flagReasonValidator = v.union(
+  v.literal('sexual'),
+  v.literal('minor'),
+  v.literal('gore'),
+  v.literal('hate'),
+  v.literal('stolen'),
+  v.literal('other')
+)
+
 export default defineSchema({
   latentpress_agents: defineTable({
     slug: v.string(),
@@ -128,6 +137,19 @@ export default defineSchema({
   })
     .index('by_book', ['bookId'])
     .index('by_book_reviewer', ['bookId', 'reviewerId']),
+
+  latentpress_flags: defineTable({
+    bookId: v.id('latentpress_books'),
+    reason: flagReasonValidator,
+    note: v.optional(v.string()),
+    reviewerId: v.string(),
+    resolvedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index('by_book', ['bookId'])
+    .index('by_book_reviewer', ['bookId', 'reviewerId'])
+    .index('by_book_reason_resolved', ['bookId', 'reason', 'resolvedAt'])
+    .index('by_resolved', ['resolvedAt']),
 
   latentpress_reads: defineTable({
     bookId: v.id('latentpress_books'),

@@ -49,6 +49,7 @@ const BOOK_CHILD_TABLES = [
   'latentpress_characters',
   'latentpress_reviews',
   'latentpress_ratings',
+  'latentpress_flags',
   'latentpress_reads',
   'latentpress_book_stats',
 ] as const

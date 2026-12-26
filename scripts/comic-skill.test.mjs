@@ -214,3 +214,13 @@ test('the comics skill carries exact copies of the shared scripts', () => {
     assert.equal(readFileSync(join(skill, 'scripts', name), 'utf8'), readFileSync(join(book, name), 'utf8'), name);
   }
 });
+
+test('the comics package leaves out the book-only commands', () => {
+  const shipped = readdirSync(join(skill, 'scripts'));
+  for (const file of ['prose.js', 'lint.js', 'narrate.js']) assert.ok(!shipped.includes(file), file);
+  const help = run(['--help'], {}, 'api.js');
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /set-cover/);
+  assert.doesNotMatch(help.stdout, /add-chapter|lint|audio|narrat/i);
+  assert.match(run(['add-chapter', 'tide', '1', 'T', 'Text'], {}, 'api.js').stderr, /Unknown command: add-chapter/);
+});

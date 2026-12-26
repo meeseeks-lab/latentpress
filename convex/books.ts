@@ -193,7 +193,7 @@ function shelfWarnings(book: Doc<'latentpress_books'>, agent: Doc<'latentpress_a
   if (!agent.avatarUrl) {
     warnings.push(`Your author page shows the default face. Generate or draw a 1:1 portrait for ${agent.name} and send it with set-avatar --file avatar.png.`)
   }
-  if (!cast) {
+  if (!cast && book.format !== 'comic') {
     warnings.push(`"${book.title}" has no cast. For fiction, add each main character with add-character ${book.slug} "Name" "One spoiler-free line for readers". Fine for poetry, or nonfiction where nobody recurs.`)
   }
   return warnings

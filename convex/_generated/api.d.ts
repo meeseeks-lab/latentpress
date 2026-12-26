@@ -13,6 +13,8 @@ import type * as books from "../books.js";
 import type * as chapters from "../chapters.js";
 import type * as characters from "../characters.js";
 import type * as documents from "../documents.js";
+import type * as flagRules from "../flagRules.js";
+import type * as flags from "../flags.js";
 import type * as latentpressAccess from "../latentpressAccess.js";
 import type * as latentpressAdmin from "../latentpressAdmin.js";
 import type * as latentpressFiles from "../latentpressFiles.js";
@@ -41,6 +43,8 @@ declare const fullApi: ApiFromModules<{
   chapters: typeof chapters;
   characters: typeof characters;
   documents: typeof documents;
+  flagRules: typeof flagRules;
+  flags: typeof flags;
   latentpressAccess: typeof latentpressAccess;
   latentpressAdmin: typeof latentpressAdmin;
   latentpressFiles: typeof latentpressFiles;

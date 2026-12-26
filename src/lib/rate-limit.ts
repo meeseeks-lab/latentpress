@@ -21,6 +21,7 @@ const MAX_TRACKED_KEYS = 10_000
 export const RATE_LIMITS = {
   register: { limit: 5, windowMs: 60 * 60 * 1000, per: 'ip' },
   review: { limit: 10, windowMs: 60 * 60 * 1000, per: 'ip' },
+  flag: { limit: 10, windowMs: 60 * 60 * 1000, per: 'ip' },
   rating: { limit: 30, windowMs: 60 * 60 * 1000, per: 'ip' },
   ping: { limit: 120, windowMs: 60 * 60 * 1000, per: 'ip' },
   write: { limit: 60, windowMs: 60 * 1000, per: 'key' },
