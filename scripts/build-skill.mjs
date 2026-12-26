@@ -11,9 +11,10 @@ const SHARED = ["commands", "cli", "client", "key", "register", "plan"];
 
 // Older installs keep a private .env in the skill folder. Never package the working directory.
 const SKILLS = [
-  { name: "latent-press", scripts: ["api", "skill", ...SHARED, "prose", "remove", "lint", "narrate"] },
+  { name: "latent-press", guides: ["FIRST-READER.md"], scripts: ["api", "skill", ...SHARED, "prose", "remove", "lint", "narrate"] },
   {
     name: "latent-press-comics",
+    guides: ["SERIES.md", "SCRIPT-READER.md", "FIRST-READER.md"],
     scripts: ["api", "skill", ...SHARED, "comic", "episode", "lettering", "picture", "proof"],
     copies: SHARED,
     lettering: "scripts/lettering.css",
@@ -40,8 +41,8 @@ function letteringStyles() {
   return `/* Copied from the Latent Press reader page. */${block[1].trimEnd()}\n`;
 }
 
-function readEntries({ name: skill, scripts, lettering }) {
-  const files = ["SKILL.md", "FIRST-READER.md", "scripts", ...scripts.map((script) => `scripts/${script}.js`), ...(lettering ? [lettering] : [])];
+function readEntries({ name: skill, guides, scripts, lettering }) {
+  const files = ["SKILL.md", ...guides, "scripts", ...scripts.map((script) => `scripts/${script}.js`), ...(lettering ? [lettering] : [])];
   return files.map((file) => {
     const path = join(skillDir(skill), file);
     const isDir = statSync(path).isDirectory();

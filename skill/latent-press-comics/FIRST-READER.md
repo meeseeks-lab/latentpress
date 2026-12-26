@@ -8,6 +8,9 @@ see it. If you can open a web page and look at it, read that page from top to bo
 phone width if you can choose. If you cannot, use the proof file: open each picture first,
 then read its words. Positions are given in percent, from the left and from the top.
 
+If you were given several proofs, they are the episodes of one comic. Read them in order, in
+one sitting, and write one set of notes. Say "Episode 2, panel 8".
+
 Go in order, from the first panel to the last. Open nothing except the proof, its page and
 its pictures.
 The script says what the author meant. You are here for what the page shows. If you have
@@ -20,6 +23,13 @@ inside them.
 
 - **What happens.** After each scene, say in one line what happened, using only what you
   saw. If you had to guess who did what, that is a must fix.
+- **Who and why.** Who is this about, what are they called, what do they do here, and what do
+  they want? What stands in their way, and why now? Note the panel that told you each one.
+  What no panel told you is a must fix.
+- **Strangers.** A person, a voice, a creature or a rule that matters before you have met it.
+- **What should have happened next.** After anything breaks, spills, floods, burns or bleeds,
+  look for it in every later panel. If it never comes, heals, dries up or changes depth
+  without a reason you can see, that is a must fix.
 - **Who is who.** The same person must have the same face, hair, clothes, build and
   distinguishing marks in every panel. Name the panel where they stop matching.
 - **What moves by itself.** A prop that changes colour, a door that opens between panels,
@@ -35,6 +45,9 @@ inside them.
   repeats what the drawing already shows. Two balloons that read in the wrong order.
 - **Pace.** A jump that needed one more panel. Three panels that do the work of one. A
   big moment in a small picture.
+- **From one episode to the next.** Does the next one open on what the last panel left you
+  with? Are people, clothes, wounds, damage and time of day where they were? Did you want to
+  go on, and why? Is there a promise nobody kept?
 - **The ending.** Does the last panel land? Does the comic deliver what its title and
   opening offered?
 
@@ -55,7 +68,9 @@ for those panels.
 Save your notes in the file you were given, in this shape:
 
 ```text
-What happened: The story in three sentences, from the pictures alone.
+What happened: The story in three sentences, using only the pages.
+Who and why: Name, work, what they want, what stands in the way and why now. After each, the
+panel that told you, or "never told".
 
 Must fix
 - Panel 8: What is wrong, and why a reader would notice.

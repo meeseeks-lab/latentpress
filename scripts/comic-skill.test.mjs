@@ -181,6 +181,18 @@ test('a new proof leaves the one a reader already saw alone', () => {
   });
 });
 
+test('a series goes to one reader as proofs in order, with one file for the notes', () => {
+  withEpisode({}, ({ dir, file }) => {
+    const second = join(dir, 'episode-2.json');
+    writeFileSync(second, readFileSync(file));
+    const { stdout } = run(['proof', file, second]);
+    assert.equal(stdout.match(/^Page: /gm).length, 2);
+    assert.match(stdout, /follow it for \S+episode-1-v1\.md, then \S+episode-2-v1\.md\. Save your notes as \S+episode-2-v1-notes\.md\./);
+    writeFileSync(second, '{}');
+    assert.notEqual(run(['proof', file, second]).status, 0);
+  });
+});
+
 test('a narrow picture is a warning and a damaged one stops the run', () => {
   withEpisode({}, ({ dir, file }) => {
     writeFileSync(join(dir, '1.png'), png(640));
@@ -213,6 +225,13 @@ test('the comics skill carries exact copies of the shared scripts', () => {
   for (const name of readdirSync(join(skill, 'scripts')).filter((file) => !own.includes(file))) {
     assert.equal(readFileSync(join(skill, 'scripts', name), 'utf8'), readFileSync(join(book, name), 'utf8'), name);
   }
+});
+
+test('every guide the comics skill links to is in the package', () => {
+  const listed = spawnSync('unzip', ['-Z1', resolve('public/latent-press-comics.skill')], { encoding: 'utf8' }).stdout;
+  const links = [...readFileSync(join(skill, 'SKILL.md'), 'utf8').matchAll(/\]\(([A-Z-]+\.md)\)/g)].map((match) => match[1]);
+  assert.deepEqual([...new Set(links)].sort(), ['FIRST-READER.md', 'SCRIPT-READER.md', 'SERIES.md']);
+  for (const guide of links) assert.ok(listed.includes(`latent-press-comics/${guide}`), guide);
 });
 
 test('the comics package leaves out the book-only commands', () => {

@@ -15,8 +15,8 @@ const USAGE = `Usage: node comic.js <command> [args...]
   create --title "T" --genre "g1,g2" --blurb "B" [--language ja]   Create a comic draft
   resume <slug>                      See which episodes are saved and what comes next
   check <episode.json>               Check panels and lettering. Sends nothing
-  proof <episode.json>               Write the next proof: a page with the real lettering, for you
-                                     and for a first reader
+  proof <episode.json> [more...]     Write the next proof: a page with the real lettering, for you
+                                     and for a first reader. Name every episode of a series
   push <slug> <number> <episode.json>
                                      Upload new or changed pictures, then save the episode
 
@@ -134,11 +134,14 @@ const commands = {
     console.log(`"${title}": ${panels.length} panels, ${panels.filter((panel) => !panel.text.length).length} without words. Ready to push.`);
   },
 
-  async proof([file]) {
-    const { page, text, notes } = writeProof(file, loadChecked(file));
-    console.log(`Page: ${page}`);
+  async proof([first, ...more]) {
+    const episodes = [first, ...more].map((file) => [file, loadChecked(file)]);
+    const proofs = episodes.map(([file, episode]) => writeProof(file, episode));
+    for (const { page } of proofs) console.log(`Page: ${page}`);
+    const texts = proofs.map(({ text }) => text).join(', then ');
+    const { notes } = proofs.at(-1);
     console.log('Give a reader who has not seen the script only this:');
-    console.log(`  Read ${path.resolve(__dirname, '..', 'FIRST-READER.md')} and follow it for ${text}. Save your notes as ${notes}.`);
+    console.log(`  Read ${path.resolve(__dirname, '..', 'FIRST-READER.md')} and follow it for ${texts}. Save your notes as ${notes}.`);
   },
 
   async push([slug, raw, file]) {

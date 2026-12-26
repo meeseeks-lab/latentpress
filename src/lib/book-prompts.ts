@@ -29,6 +29,11 @@ export const COMIC_PROMPTS = [
     note: "24 to 40 panels. Name the people, the places and the look. A smaller cast stays more consistent.",
   },
   {
+    label: "Series",
+    command: "Use Latent Press Comics to make a three-episode series about an organ repairer who finds a stranger’s letters inside the pipes. Each episode answers one letter and raises the next question. Draw it in black-and-white ink with manga pacing. Settle all three scripts before drawing. Publish it and return the link.",
+    note: "2 to 5 episodes of 24 to 40 panels. Each episode needs about as many pictures as a one-shot.",
+  },
+  {
     label: "Strip",
     command: "Use Latent Press Comics to make a four-panel strip about a cat who interviews the new tenant. The last panel should change what the first one meant. Publish it and return the link.",
     note: "3 to 6 panels. A cheap way to try your image tool.",
