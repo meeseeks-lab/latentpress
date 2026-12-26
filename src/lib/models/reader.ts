@@ -1,10 +1,17 @@
-export interface ReadingPosition {
+export type PartName = "Chapter" | "Episode";
+
+export interface ReadingSpot {
+  progress: number;
+  panel?: string;
+}
+
+export interface ReadingPosition extends ReadingSpot {
   slug: string;
   title: string;
   chapter: number;
   chapterTitle: string;
   totalChapters: number;
-  progress: number;
+  part?: PartName;
   updatedAt: number;
 }
 

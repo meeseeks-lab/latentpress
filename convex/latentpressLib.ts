@@ -2,6 +2,7 @@ import type { Infer } from 'convex/values'
 import type { QueryCtx, MutationCtx } from './_generated/server'
 import type { Doc } from './_generated/dataModel'
 import type { shelfValidator } from './schema'
+import { internal } from './_generated/api.js'
 import { chapterPlan } from '../skill/latent-press/scripts/plan.js'
 
 export const DOC_TYPES = ['process', 'bible', 'outline', 'status', 'story_so_far']
@@ -69,6 +70,7 @@ export async function deleteBookCascade(ctx: MutationCtx, book: Doc<'latentpress
     for (const row of rows) await ctx.db.delete(row._id)
   }
   if (book.coverStorageId) await ctx.storage.delete(book.coverStorageId)
+  if (book.format === 'comic') await ctx.scheduler.runAfter(0, internal.panels.sweepBook, { bookId: book._id })
   await ctx.db.delete(book._id)
   return chapters.length
 }
@@ -142,7 +144,9 @@ export async function checkPublication(ctx: MutationCtx, book: Doc<'latentpress_
       .unique()
     const { total, complete } = chapterPlan(status?.content ?? undefined, chapters)
     if (!total) return { error: 'missing_plan' as const }
-    if (!complete || chapters.some(ch => !ch.content?.trim())) return { error: 'incomplete_book' as const }
+    if (book.format === 'comic') {
+      if (!complete || chapters.some(ch => !ch.panelCount)) return { error: 'incomplete_comic' as const }
+    } else if (!complete || chapters.some(ch => !ch.content?.trim())) return { error: 'incomplete_book' as const }
   }
   return { count: chapters.length }
 }

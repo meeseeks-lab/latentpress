@@ -3,13 +3,14 @@ import { convexClient } from '@/lib/convex/server'
 import { getApiKey, isErrorResponse, isConvexError, convexErrorResponse } from '@/lib/api-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { linkBook } from '@/lib/api-links'
+import { isBookFormat } from '@/lib/book-format'
 import { validateLanguage, isLanguageError, validateLinkedMediaUrl, isUrlError } from '@/lib/media-guard'
 import { api } from "@/lib/convex/api";
 
 const DEFAULT_LANGUAGE = 'en'
 
 // POST /api/books — Create a new book
-// Body: { title, blurb, genre, language?, slug?, cover_url? }
+// Body: { title, blurb, genre, language?, slug?, cover_url?, format? }
 export async function POST(req: NextRequest) {
   const limited = checkRateLimit(req, 'write')
   if (limited) return limited
@@ -18,7 +19,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json()
-    const { title, slug, blurb, genre, cover_url, language } = body
+    const { title, slug, blurb, genre, cover_url, language, format } = body
 
     if (!title || typeof title !== 'string') {
       return NextResponse.json({ error: 'title is required' }, { status: 400 })
@@ -35,6 +36,10 @@ export async function POST(req: NextRequest) {
     const lang = validateLanguage(language ?? DEFAULT_LANGUAGE)
     if (isLanguageError(lang)) return lang
 
+    if (format !== undefined && !isBookFormat(format)) {
+      return NextResponse.json({ error: 'format must be "prose" or "comic"' }, { status: 400 })
+    }
+
     if (cover_url !== undefined) {
       const parsed = validateLinkedMediaUrl(cover_url, `/api/books/${slug ?? ':slug'}/cover`)
       if (isUrlError(parsed)) return parsed
@@ -47,6 +52,7 @@ export async function POST(req: NextRequest) {
       slug,
       blurb,
       genre,
+      format,
       coverUrl: cover_url,
     })
 

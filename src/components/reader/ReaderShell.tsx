@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ArrowLeft, List, Moon, Sun, Type } from "lucide-react";
-import type { ProseSize, ReaderPrefs, ReadingPosition } from "@/lib/models/reader";
+import type { PartName, ProseSize, ReaderPrefs, ReadingPosition, ReadingSpot } from "@/lib/models/reader";
 import { markChapterOpened, readPrefs, readReviewerId, savePosition, savePrefs } from "@/lib/reading-storage";
+import { readingSpot } from "@/lib/reading-spot";
 import { cn } from "@/lib/utils";
 
 interface ReaderShellProps {
@@ -13,18 +14,22 @@ interface ReaderShellProps {
   chapter: { number: number; title: string };
   chapters: { number: number; title: string }[];
   totalChapters: number;
+  part: PartName;
+  hidesBar?: boolean;
   prevHref: string | null;
   nextHref: string | null;
   children: ReactNode;
 }
 
+const BAR_TRAVEL = 8;
 const SIZES: ProseSize[] = ["sm", "md", "lg"];
 const SIZE_LABELS: Record<ProseSize, string> = { sm: "small", md: "medium", lg: "large" };
 
-export function ReaderShell({ book, chapter, chapters, totalChapters, prevHref, nextHref, children }: ReaderShellProps) {
+export function ReaderShell({ book, chapter, chapters, totalChapters, part, hidesBar = false, prevHref, nextHref, children }: ReaderShellProps) {
   const router = useRouter();
   const [prefs, setPrefs] = useState<ReaderPrefs>({ size: "md", room: "paper" });
-  const [progress, setProgress] = useState(0);
+  const [{ progress, panel }, setSpot] = useState<ReadingSpot>({ progress: 0 });
+  const [barHidden, setBarHidden] = useState(false);
   const tocRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
@@ -52,12 +57,15 @@ export function ReaderShell({ book, chapter, chapters, totalChapters, prevHref, 
 
   useEffect(() => {
     let frame = 0;
+    let lastY = window.scrollY;
     const onScroll = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const doc = document.documentElement;
-        const max = doc.scrollHeight - window.innerHeight;
-        setProgress(max > 0 ? Math.min(1, window.scrollY / max) : 1);
+        setSpot(readingSpot());
+        const travelled = window.scrollY - lastY;
+        if (!hidesBar || Math.abs(travelled) < BAR_TRAVEL) return;
+        lastY = window.scrollY;
+        setBarHidden(travelled > 0 && !tocRef.current?.open);
       });
     };
     onScroll();
@@ -66,7 +74,7 @@ export function ReaderShell({ book, chapter, chapters, totalChapters, prevHref, 
       window.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [hidesBar]);
 
   useEffect(() => {
     const position: ReadingPosition = {
@@ -75,19 +83,21 @@ export function ReaderShell({ book, chapter, chapters, totalChapters, prevHref, 
       chapter: chapter.number,
       chapterTitle: chapter.title,
       totalChapters,
+      part,
       progress,
+      panel,
       updatedAt: Date.now(),
     };
     if (chapter.number === 1 && progress === 0) return;
     const id = window.setTimeout(() => savePosition(position), 400);
     return () => window.clearTimeout(id);
-  }, [book, chapter, totalChapters, progress]);
+  }, [book, chapter, totalChapters, part, progress, panel]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       const target = e.target as HTMLElement | null;
-      if (target && ["INPUT", "TEXTAREA", "AUDIO"].includes(target.tagName)) return;
+      if (target && (["INPUT", "TEXTAREA", "AUDIO"].includes(target.tagName) || target.closest("[role=radiogroup]"))) return;
       if (e.key === "ArrowRight" && nextHref) router.push(nextHref);
       if (e.key === "ArrowLeft" && prevHref) router.push(prevHref);
     };
@@ -99,6 +109,11 @@ export function ReaderShell({ book, chapter, chapters, totalChapters, prevHref, 
     const merged = { ...prefs, ...next };
     setPrefs(merged);
     savePrefs(merged);
+  };
+
+  const toggleBar = (e: MouseEvent) => {
+    const tappedComic = (e.target as HTMLElement).closest(".comic-strip");
+    if (tappedComic && !window.getSelection()?.toString()) setBarHidden((hidden) => !hidden);
   };
 
   const cycleSize = () => {
@@ -130,8 +145,14 @@ export function ReaderShell({ book, chapter, chapters, totalChapters, prevHref, 
         aria-valuenow={Math.round(progress * 100)}
         aria-label="Reading progress"
       />
-      <header className="board fixed top-0 z-50 w-full border-b border-board-line" data-room="board">
-        <nav aria-label="Chapter" className="container-lp flex h-14 items-center justify-between gap-4">
+      <header
+        className={cn(
+          "board fixed top-0 z-50 w-full border-b border-board-line transition-transform duration-200 has-[:focus-visible]:translate-y-0 motion-reduce:transition-none",
+          barHidden && "-translate-y-full",
+        )}
+        data-room="board"
+      >
+        <nav aria-label={part} className="container-lp flex h-14 items-center justify-between gap-4">
           <Link
             href={`/book/${book.slug}`}
             className="flex min-w-0 items-center gap-2 text-board-dim transition-colors hover:text-board-text"
@@ -144,7 +165,7 @@ export function ReaderShell({ book, chapter, chapters, totalChapters, prevHref, 
               {String(chapter.number).padStart(2, "0")} / {String(totalChapters).padStart(2, "0")}
             </span>
             <details ref={tocRef} className="relative">
-              <summary className="tab cursor-pointer list-none [&::-webkit-details-marker]:hidden" aria-label="Jump to chapter" title="Contents">
+              <summary className="tab cursor-pointer list-none [&::-webkit-details-marker]:hidden" aria-label={`Jump to ${part.toLowerCase()}`} title="Contents">
                 <List className="h-3.5 w-3.5" />
               </summary>
               <div className="pass absolute right-0 top-[calc(100%+0.5rem)] z-10 max-h-[70vh] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto p-2">
@@ -190,7 +211,7 @@ export function ReaderShell({ book, chapter, chapters, totalChapters, prevHref, 
           </div>
         </nav>
       </header>
-      <div data-size={prefs.size} className="pt-14">
+      <div data-size={prefs.size} className="pt-14" onClick={hidesBar ? toggleBar : undefined}>
         {children}
       </div>
     </div>

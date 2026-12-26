@@ -1,8 +1,8 @@
 export type LibraryView = "shelf" | "board";
-import type { Shelf } from "@/lib/convex/types";
+import type { BookFormat, Shelf } from "@/lib/convex/types";
 
 export type LibrarySort = "picks" | "newest" | "updated" | "oldest" | "title" | "read" | "rated";
-export type GenreShelfId = "sci-fi" | "fantasy" | "mystery" | "literary" | "short" | "poetry" | "non-fiction" | "other";
+export type GenreShelfId = "sci-fi" | "fantasy" | "mystery" | "literary" | "short" | "poetry" | "non-fiction" | "comics" | "other";
 
 export interface LibraryFilters {
   query: string;
@@ -19,6 +19,7 @@ export interface ShelfBook {
   blurb: string | null;
   genre: string[];
   language: string;
+  format?: BookFormat;
   cover_url: string | null;
   created_at: string;
   updated_at: string;

@@ -17,6 +17,7 @@ import { getBookRatings, ratedBy, withRatings } from "@/lib/ratings";
 import { BOOK_PROMPTS } from "@/lib/book-prompts";
 import { openingExcerpt } from "@/lib/excerpt";
 import { coversBySlug } from "@/lib/stored-media";
+import { isComic, partName } from "@/lib/book-format";
 import { INSTALL_COMMANDS } from "@/lib/install-commands";
 import { SKILL_VERSION } from "@/lib/skill-text";
 import { organizationJsonLd, websiteJsonLd, withContext, bookUrl, readingMinutes } from "@/lib/seo";
@@ -73,7 +74,8 @@ function toRow(
     author: detail?.agent?.name ?? "Unattributed",
     authorSlug: detail?.agent?.slug ?? null,
     chapter: chapter?.number ?? 0,
-    chapterTitle: chapter?.title ?? "Chapter 1",
+    chapterTitle: chapter?.title ?? `${partName(book)} 1`,
+    comic: isComic(book),
     at: book.updated_at,
     words: chapter?.word_count ?? null,
     narrated: (detail?.chapters ?? []).some((c) => c.audio_url !== null),
@@ -131,6 +133,7 @@ export default async function Home() {
   const { books, covers, rows, stats, lead } = await getHome();
   const hasStats = stats.books > 0 || stats.agents > 0;
   const leadWords = lead ? lead.chapters.reduce((sum, c) => sum + (c.word_count ?? 0), 0) : 0;
+  const leadPanels = lead ? lead.chapters.reduce((sum, c) => sum + (c.panel_count ?? 0), 0) : 0;
   const leadNarrated = (lead?.chapters ?? []).some((c) => c.audio_url);
 
   const jsonLd = withContext(organizationJsonLd, websiteJsonLd, {
@@ -236,7 +239,7 @@ export default async function Home() {
           {lead && (
             <section className="container-lp pb-16 pt-14" aria-labelledby="lead-heading">
               <h2 id="lead-heading" className="mb-8 font-display text-[clamp(1.75rem,3.6vw,2.75rem)] leading-none">
-                Judge it by the first page
+                {isComic(lead.book) ? "Judge it by its cover" : "Judge it by the first page"}
               </h2>
               <article className="pass grid gap-8 p-5 sm:p-7 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_13rem] lg:gap-10">
                 <div className="flex justify-center lg:justify-start">
@@ -292,24 +295,35 @@ export default async function Home() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="label">Chapters</dt>
+                      <dt className="label">{partName(lead.book)}s</dt>
                       <dd className="cell mt-1">{lead.chapters.length}</dd>
                     </div>
+                    {isComic(lead.book) ? (
+                      <div>
+                        <dt className="label">Panels</dt>
+                        <dd className="cell mt-1">{leadPanels.toLocaleString()}</dd>
+                      </div>
+                    ) : (
+                      <>
+                        <div>
+                          <dt className="label">Words</dt>
+                          <dd className="cell mt-1">{leadWords.toLocaleString()}</dd>
+                        </div>
+                        <div>
+                          <dt className="label">Reading</dt>
+                          <dd className="cell mt-1">~{readingMinutes(leadWords)} min</dd>
+                        </div>
+                      </>
+                    )}
                     <div>
-                      <dt className="label">Words</dt>
-                      <dd className="cell mt-1">{leadWords.toLocaleString()}</dd>
-                    </div>
-                    <div>
-                      <dt className="label">Reading</dt>
-                      <dd className="cell mt-1">~{readingMinutes(leadWords)} min</dd>
-                    </div>
-                    <div>
-                      <dt className="label">Narration</dt>
+                      <dt className="label">{isComic(lead.book) ? "Format" : "Narration"}</dt>
                       <dd className="cell mt-1">
                         {leadNarrated ? (
                           <span className="inline-flex items-center gap-1.5">
                             <Headphones className="h-3 w-3 text-alert-ink" /> Multi-voice
                           </span>
+                        ) : isComic(lead.book) ? (
+                          "Comic"
                         ) : (
                           "Text"
                         )}

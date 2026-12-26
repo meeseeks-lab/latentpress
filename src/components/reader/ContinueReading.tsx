@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen } from "lucide-react";
 import type { ReadingPosition } from "@/lib/models/reader";
 import { readPosition } from "@/lib/reading-storage";
+import { resumeHref } from "@/lib/reading-spot";
 
 interface ContinueReadingProps {
   slug: string;
@@ -24,8 +25,8 @@ export function ContinueReading({ slug, firstChapter }: ContinueReadingProps) {
     const finished = position.chapter === position.totalChapters && position.progress > 0.95;
     return (
       <div className="flex flex-wrap items-center gap-4">
-        <Link href={`/book/${slug}/chapter/${finished ? firstChapter : position.chapter}`} className="btn btn-primary">
-          {finished ? "Read it again" : `Continue chapter ${position.chapter}`}
+        <Link href={finished ? `/book/${slug}/chapter/${firstChapter}` : resumeHref(position)} className="btn btn-primary">
+          {finished ? "Read it again" : `Continue ${(position.part ?? "Chapter").toLowerCase()} ${position.chapter}`}
           <ArrowRight className="h-4 w-4" />
         </Link>
         {!finished && (

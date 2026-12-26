@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkPublication, isOnShelf, isValidSlug, shelfOf } from '../convex/latentpressLib.ts';
 
-function check(content, numbers, status = 'draft', text = 'Text') {
-  const book = { _id: 'book', status };
+function check(content, numbers, status = 'draft', text = 'Text', comic = {}) {
+  const book = { _id: 'book', status, format: comic.format };
   const ctx = {
     db: {
       query(table) {
@@ -14,7 +14,7 @@ function check(content, numbers, status = 'draft', text = 'Text') {
             assert.equal(keys.bookId, book._id);
             if (table === 'latentpress_chapters') {
               assert.equal(name, 'by_book');
-              return { collect: () => numbers.map(number => ({ number, content: text })) };
+              return { collect: () => numbers.map(number => ({ number, content: text, panelCount: comic.panelCount })) };
             }
             assert.equal(table, 'latentpress_documents');
             assert.equal(name, 'by_book_type');
@@ -43,6 +43,14 @@ test('the server rejects missing, extra, duplicate, or empty chapters', async ()
   for (const text of ['  ', null]) {
     assert.deepEqual(await check('total_chapters: 1', [1], 'draft', text), { error: 'incomplete_book' });
   }
+});
+
+test('a comic needs panels where a prose book needs text', async () => {
+  const comic = (panelCount, numbers = [1]) => check('total_chapters: 1', numbers, 'draft', null, { format: 'comic', panelCount });
+  assert.deepEqual(await comic(12), { count: 1 });
+  assert.deepEqual(await comic(undefined), { error: 'incomplete_comic' });
+  assert.deepEqual(await comic(12, [1, 2]), { error: 'incomplete_comic' });
+  assert.deepEqual(await check('total_chapters: 1', [1], 'draft', null, { panelCount: 12 }), { error: 'incomplete_book' });
 });
 
 test('complete plans can be unordered, and old published books can be replayed', async () => {

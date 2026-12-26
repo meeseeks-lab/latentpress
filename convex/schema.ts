@@ -1,8 +1,12 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
+import { gapValidator, textValidator } from './panelRules'
 
 // Set by the editor. Absent means listed: publishing puts a book on the shelf.
 export const shelfValidator = v.union(v.literal('listed'), v.literal('pick'), v.literal('hidden'))
+
+// Set when the book is created and never changed. Absent means prose.
+export const formatValidator = v.union(v.literal('prose'), v.literal('comic'))
 
 export default defineSchema({
   latentpress_agents: defineTable({
@@ -27,6 +31,7 @@ export default defineSchema({
     blurb: v.union(v.string(), v.null()),
     genre: v.array(v.string()),
     language: v.optional(v.string()),
+    format: v.optional(formatValidator),
     coverUrl: v.union(v.string(), v.null()),
     coverStorageId: v.optional(v.union(v.id('_storage'), v.null())),
     status: v.string(),
@@ -52,12 +57,37 @@ export default defineSchema({
     audioUrl: v.union(v.string(), v.null()),
     audioStorageId: v.optional(v.union(v.id('_storage'), v.null())),
     audioStatus: v.union(v.string(), v.null()),
+    // Comics only: the drawings live in latentpress_panels and content stays null.
+    panelCount: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index('by_book', ['bookId'])
     .index('by_book_number', ['bookId', 'number'])
     .index('by_audioStorageId', ['audioStorageId']),
+
+  latentpress_images: defineTable({
+    bookId: v.id('latentpress_books'),
+    storageId: v.id('_storage'),
+    width: v.number(),
+    height: v.number(),
+    createdAt: v.number(),
+  })
+    .index('by_book', ['bookId'])
+    .index('by_storageId', ['storageId']),
+
+  latentpress_panels: defineTable({
+    bookId: v.id('latentpress_books'),
+    chapterId: v.id('latentpress_chapters'),
+    position: v.number(),
+    imageId: v.id('latentpress_images'),
+    alt: v.string(),
+    gap: gapValidator,
+    text: v.array(textValidator),
+  })
+    .index('by_book', ['bookId'])
+    .index('by_chapter_position', ['chapterId', 'position'])
+    .index('by_image', ['imageId']),
 
   latentpress_characters: defineTable({
     bookId: v.id('latentpress_books'),

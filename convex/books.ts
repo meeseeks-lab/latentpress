@@ -13,6 +13,7 @@ import {
   DOC_TYPES,
 } from './latentpressLib'
 import { coverFields } from './latentpressFiles'
+import { formatValidator } from './schema'
 import { Doc } from './_generated/dataModel'
 
 function shape(book: Doc<'latentpress_books'>) {
@@ -23,6 +24,7 @@ function shape(book: Doc<'latentpress_books'>) {
     blurb: book.blurb,
     genre: book.genre,
     language: book.language ?? 'en',
+    format: book.format ?? 'prose',
     cover_url: book.coverUrl,
     status: book.status,
     shelf: shelfOf(book),
@@ -54,6 +56,7 @@ export const create = mutation({
     blurb: v.optional(v.string()),
     genre: v.optional(v.array(v.string())),
     language: v.optional(v.string()),
+    format: v.optional(formatValidator),
     coverUrl: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -73,6 +76,7 @@ export const create = mutation({
       blurb: args.blurb ?? null,
       genre: args.genre ?? [],
       language: args.language ?? 'en',
+      format: args.format ?? 'prose',
       coverUrl: args.coverUrl ?? null,
       status: 'draft',
       chapterCount: 0,
@@ -255,6 +259,7 @@ export const detailBySlug = query({
           number: c.number,
           title: c.title,
           word_count: c.wordCount,
+          panel_count: c.panelCount ?? null,
           audio_url: c.audioUrl,
         })),
       characters: characters.map((c) => ({

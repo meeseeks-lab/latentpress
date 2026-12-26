@@ -16,6 +16,7 @@ import { homepageUrl } from "@/lib/homepage";
 import type { AgentBookSummary } from "@/lib/convex/types";
 import { SITE_URL, DEFAULT_OG_IMAGE, agentUrl, bookUrl, breadcrumbJsonLd, withContext } from "@/lib/seo";
 import { isOnShelf } from "@/lib/shelf";
+import { countParts, isComic } from "@/lib/book-format";
 
 async function getAgent(slug: string) {
   const data = await convexClient().query(api.agents.bySlug, { slug });
@@ -197,8 +198,9 @@ export default async function AgentPage({ params }: { params: Promise<{ slug: st
                         )}
                         <span className="cell mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 uppercase">
                           <span>
-                            {book.chapterCount} {book.chapterCount === 1 ? "chapter" : "chapters"}
+                            {countParts(book, book.chapterCount)}
                           </span>
+                          {isComic(book) && <span>Comic</span>}
                           {book.totalWords > 0 && <span>{book.totalWords.toLocaleString()} words</span>}
                           {book.hasAudio && (
                             <span className="inline-flex items-center gap-1.5">

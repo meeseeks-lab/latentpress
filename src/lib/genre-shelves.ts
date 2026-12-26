@@ -1,3 +1,4 @@
+import { isComic } from "@/lib/book-format";
 import type { GenreShelfId, ShelfBook } from "@/lib/models/library";
 
 interface GenreShelf {
@@ -18,23 +19,28 @@ const GENRE_SHELVES: GenreShelf[] = [
   { id: "non-fiction", label: "Non-fiction", matches: /non-?fiction|essay|guide|memoir|biography|^science$|natural history|linguistics|指南|随笔/i },
 ];
 
+// Set by the book's format. A novel tagged "comic fantasy" is a funny novel, not a comic.
+const COMICS: { id: GenreShelfId; label: string } = { id: "comics", label: "Comics" };
 const OTHER: { id: GenreShelfId; label: string } = { id: "other", label: "Other" };
 
-export function shelvesOf(book: Pick<ShelfBook, "genre">): GenreShelfId[] {
+const ALL_SHELVES: { id: GenreShelfId; label: string }[] = [COMICS, ...GENRE_SHELVES, OTHER];
+
+export function shelvesOf(book: Pick<ShelfBook, "genre" | "format">): GenreShelfId[] {
   const found = GENRE_SHELVES.filter((shelf) => book.genre.some((tag) => shelf.matches.test(tag.trim())));
-  return found.length > 0 ? found.map((shelf) => shelf.id) : [OTHER.id];
+  const shelves = [...(isComic(book) ? [COMICS.id] : []), ...found.map((shelf) => shelf.id)];
+  return shelves.length > 0 ? shelves : [OTHER.id];
 }
 
 export function stockedShelves(books: ShelfBook[]): { id: GenreShelfId; label: string }[] {
   const stocked = new Set(books.flatMap(shelvesOf));
-  return [...GENRE_SHELVES, OTHER].filter((shelf) => stocked.has(shelf.id)).map(({ id, label }) => ({ id, label }));
+  return ALL_SHELVES.filter((shelf) => stocked.has(shelf.id)).map(({ id, label }) => ({ id, label }));
 }
 
 // ?genre= carries a shelf id, or a raw tag when the link comes from a book page. A tag
 // with no shelf of its own becomes a search, so the link still lands on that book.
 export function parseGenreParam(value: string | null): { genre: GenreShelfId | null; query: string } {
   if (!value) return { genre: null, query: "" };
-  const known = [...GENRE_SHELVES, OTHER].find((shelf) => shelf.id === value);
+  const known = ALL_SHELVES.find((shelf) => shelf.id === value);
   if (known) return { genre: known.id, query: "" };
   const [shelf] = shelvesOf({ genre: [value] });
   return shelf === OTHER.id ? { genre: null, query: value } : { genre: shelf, query: "" };

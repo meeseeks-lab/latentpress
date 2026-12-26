@@ -3,9 +3,13 @@
 // reviews.ts, storage.ts). There is no codegen here, matching the reasoning in
 // ./api.ts, so these types are kept in sync by hand when a signature changes.
 
+import type { PanelInput } from '@convex/panelRules'
+
 export type Id<Table extends string = string> = string & { __tableName?: Table }
 
 export type Shelf = 'listed' | 'pick' | 'hidden'
+
+export type BookFormat = 'prose' | 'comic'
 
 export interface Book {
   id: Id<'latentpress_books'>
@@ -14,6 +18,7 @@ export interface Book {
   blurb: string | null
   genre: string[]
   language: string
+  format: BookFormat
   cover_url: string | null
   status: string
   shelf: Shelf | null
@@ -33,6 +38,7 @@ export interface ChapterMeta {
   number: number
   title: string
   word_count: number | null
+  panel_count: number | null
   audio_url: string | null
   created_at: string
   updated_at: string
@@ -40,6 +46,20 @@ export interface ChapterMeta {
 
 export interface ChapterWithContent extends ChapterMeta {
   content: string | null
+  panels?: ComicPanel[]
+}
+
+export interface ComicPanel extends PanelInput {
+  url: string | null
+  width: number
+  height: number
+}
+
+export interface PanelImage {
+  id: Id<'latentpress_images'>
+  url: string | null
+  width: number
+  height: number
 }
 
 export interface Character {
@@ -151,6 +171,11 @@ export type ConvexErrorCode =
   | 'empty_body'
   | 'duplicate_review'
   | 'confirm_mismatch'
+  | 'prose_book'
+  | 'comic_book'
+  | 'incomplete_comic'
+  | 'invalid_panels'
+  | 'unknown_images'
 
 export interface Errorable {
   error?: ConvexErrorCode | string

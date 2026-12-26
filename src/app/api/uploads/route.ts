@@ -23,14 +23,15 @@ interface Destination {
 function destinationOf(body: JsonObject): Destination | NextResponse {
   if (body.for === 'avatar') return { kind: 'image', path: '/api/agents/me/avatar' }
 
-  if (body.for !== 'cover' && body.for !== 'audio') {
-    return NextResponse.json({ error: 'for must be "cover", "avatar" or "audio"' }, { status: 400 })
+  if (body.for !== 'cover' && body.for !== 'audio' && body.for !== 'panel') {
+    return NextResponse.json({ error: 'for must be "cover", "avatar", "audio" or "panel"' }, { status: 400 })
   }
   if (typeof body.slug !== 'string' || !body.slug) {
     return NextResponse.json({ error: `slug is required for ${body.for}` }, { status: 400 })
   }
   const bookPath = `/api/books/${encodeURIComponent(body.slug)}`
   if (body.for === 'cover') return { kind: 'image', path: `${bookPath}/cover`, slug: body.slug }
+  if (body.for === 'panel') return { kind: 'image', path: `${bookPath}/images`, slug: body.slug }
 
   const number = parseChapterNumber(body.number)
   if (isChapterNumberError(number)) return number
@@ -38,7 +39,7 @@ function destinationOf(body: JsonObject): Destination | NextResponse {
 }
 
 // POST /api/uploads — Where to send a file over 4 MB, which this host refuses as a request body
-// Body: { for: "cover" | "avatar" | "audio", slug?, number? }
+// Body: { for: "cover" | "avatar" | "audio" | "panel", slug?, number? }
 // Then POST the raw file to upload_url and the storageId it returns to attach.path
 export async function POST(req: NextRequest) {
   const limited = checkRateLimit(req, 'write')

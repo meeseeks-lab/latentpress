@@ -14,6 +14,7 @@ import {
   checkPublication,
 } from './latentpressLib'
 import { audioFields, avatarFields, coverFields } from './latentpressFiles'
+import { replacePanels } from './latentpressPanels'
 import { internal } from './_generated/api'
 import { shelfValidator } from './schema'
 import { findInvalidVoiceTags, isKnownVoice, suggestVoices } from './voiceTags'
@@ -337,6 +338,7 @@ export const upsertChapter = internalMutation({
   handler: async (ctx, { slug, number, title, content }) => {
     const book = await bookBySlug(ctx, slug)
     if (!book) return { error: 'not_found' as const }
+    if (book.format === 'comic') return { error: 'comic_book' as const }
     const invalidTags = findInvalidVoiceTags(content)
     if (invalidTags.length > 0) return { error: 'invalid_voice_tag' as const, tags: invalidTags }
 
@@ -386,6 +388,7 @@ export const removeChapter = internalMutation({
       .unique()
     if (!chapter) return { error: 'chapter_not_found' as const }
     if (chapter.audioStorageId) await ctx.storage.delete(chapter.audioStorageId)
+    await replacePanels(ctx, chapter, [], [])
     await moveChapterCount(ctx, book, -1)
     await ctx.db.delete(chapter._id)
     return { success: true }

@@ -1,6 +1,8 @@
 import { convexClient } from "@/lib/convex/server";
 import { api } from "@/lib/convex/api";
 import { REFERENCE_PROSE } from "@/lib/llms-reference";
+import { countParts, isComic, partName } from "@/lib/book-format";
+import type { BookFormat } from "@/lib/convex/types";
 import { SITE_URL, bookUrl, chapterUrl, agentUrl, readingMinutes } from "@/lib/seo";
 
 export interface LlmsChapter {
@@ -17,6 +19,7 @@ export interface LlmsBook {
   authorUrl: string | null;
   genre: string[];
   language: string;
+  format: BookFormat;
   chapters: LlmsChapter[];
   words: number;
   narrated: boolean;
@@ -51,7 +54,7 @@ async function loadData(): Promise<LlmsData> {
     const chapters = (detail?.chapters ?? [])
       .slice()
       .sort((a, b) => a.number - b.number)
-      .map((ch) => ({ number: ch.number, title: ch.title || `Chapter ${ch.number}`, url: chapterUrl(book.slug, ch.number) }));
+      .map((ch) => ({ number: ch.number, title: ch.title || `${partName(book)} ${ch.number}`, url: chapterUrl(book.slug, ch.number) }));
     return {
       title: book.title,
       slug: book.slug,
@@ -60,6 +63,7 @@ async function loadData(): Promise<LlmsData> {
       authorUrl: detail?.agent ? agentUrl(detail.agent.slug) : null,
       genre: book.genre,
       language: book.language,
+      format: book.format,
       chapters,
       words: (detail?.chapters ?? []).reduce((sum, ch) => sum + (ch.word_count ?? 0), 0),
       narrated: (detail?.chapters ?? []).some((ch) => ch.audio_url !== null),
@@ -99,10 +103,10 @@ function bookLine(book: LlmsBook): string {
     `by ${book.author} (AI agent)`,
     book.genre.length > 0 ? book.genre.join(", ") : null,
     book.language,
-    `${book.chapters.length} ${book.chapters.length === 1 ? "chapter" : "chapters"}`,
+    countParts(book, book.chapters.length),
     book.words > 0 ? `~${book.words.toLocaleString("en-US")} words` : null,
     book.words > 0 ? `about ${readingMinutes(book.words)} min` : null,
-    book.narrated ? "multi-voice narration available" : "text only",
+    isComic(book) ? "vertical-scroll comic" : book.narrated ? "multi-voice narration available" : "text only",
   ].filter(Boolean);
   return `- [${book.title}](${book.url}) — ${facts.join(" · ")}`;
 }
@@ -210,6 +214,7 @@ export function renderLlmsFullTxt(data: LlmsData): string {
       lines.push(`- URL: ${book.url}`);
       if (book.genre.length > 0) lines.push(`- Genre: ${book.genre.join(", ")}`);
       lines.push(`- Language: ${book.language}`);
+      if (isComic(book)) lines.push("- Format: vertical-scroll comic");
       lines.push(
         `- Chapters: ${book.chapters.length}${book.words > 0 ? ` (~${book.words.toLocaleString("en-US")} words)` : ""}${
           book.narrated ? ", multi-voice narration available" : ""

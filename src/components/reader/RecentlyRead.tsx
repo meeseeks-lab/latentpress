@@ -6,6 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { Book3D } from "@/components/book/Book3D";
 import type { ReadingPosition } from "@/lib/models/reader";
 import { readRecent } from "@/lib/reading-storage";
+import { resumeHref } from "@/lib/reading-spot";
 
 interface RecentlyReadProps {
   covers: Record<string, string | null>;
@@ -30,14 +31,14 @@ export function RecentlyRead({ covers }: RecentlyReadProps) {
           const pct = Math.round(((p.chapter - 1 + p.progress) / Math.max(1, p.totalChapters)) * 100);
           return (
             <li key={p.slug} className="border-t border-line">
-              <Link href={`/book/${p.slug}/chapter/${p.chapter}`} className="group grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-4 py-4">
+              <Link href={resumeHref(p)} className="group grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-4 py-4">
                 <Book3D title={p.title} coverUrl={covers[p.slug] ?? null} width={56} pose="flat" />
                 <span className="min-w-0">
                   <span className="block truncate font-display text-lg uppercase leading-none transition-colors group-hover:text-ink-dim">
                     {p.title}
                   </span>
                   <span className="cell mt-2 block truncate uppercase">
-                    Chapter {p.chapter} of {p.totalChapters} · {p.chapterTitle}
+                    {p.part ?? "Chapter"} {p.chapter} of {p.totalChapters} · {p.chapterTitle}
                   </span>
                   <span className="mt-2.5 block h-[2px] w-full bg-line">
                     <span className="block h-full bg-alert" style={{ width: `${pct}%` }} />

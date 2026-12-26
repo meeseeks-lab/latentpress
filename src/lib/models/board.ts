@@ -5,6 +5,7 @@ export interface ArrivalRow {
   authorSlug: string | null;
   chapter: number;
   chapterTitle: string;
+  comic: boolean;
   at: string;
   words: number | null;
   narrated: boolean;

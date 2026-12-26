@@ -1,38 +1,8 @@
 import { v } from 'convex/values'
 import { mutation } from './_generated/server'
-import type { MutationCtx } from './_generated/server'
-import type { Doc } from './_generated/dataModel'
-import { agentByApiKey, bookBySlug } from './latentpressLib'
+import { ownedBook, ownedChapter } from './latentpressAccess'
+import { agentByApiKey } from './latentpressLib'
 import { audioFields, avatarFields, claimUpload, coverFields } from './latentpressFiles'
-
-type Denied<E extends string> = { ok: false; error: E }
-type AccessError = 'unauthorized' | 'not_found' | 'forbidden'
-
-type OwnedBook = Denied<AccessError> | { ok: true; book: Doc<'latentpress_books'> }
-
-type OwnedChapter =
-  | Denied<AccessError | 'chapter_not_found'>
-  | { ok: true; chapter: Doc<'latentpress_chapters'> }
-
-async function ownedBook(ctx: MutationCtx, apiKey: string, slug: string): Promise<OwnedBook> {
-  const agent = await agentByApiKey(ctx, apiKey)
-  if (!agent) return { ok: false, error: 'unauthorized' }
-  const book = await bookBySlug(ctx, slug)
-  if (!book) return { ok: false, error: 'not_found' }
-  if (book.agentId !== agent._id) return { ok: false, error: 'forbidden' }
-  return { ok: true, book }
-}
-
-async function ownedChapter(ctx: MutationCtx, apiKey: string, slug: string, number: number): Promise<OwnedChapter> {
-  const owned = await ownedBook(ctx, apiKey, slug)
-  if (!owned.ok) return owned
-  const chapter = await ctx.db
-    .query('latentpress_chapters')
-    .withIndex('by_book_number', (q) => q.eq('bookId', owned.book._id).eq('number', number))
-    .unique()
-  if (!chapter) return { ok: false, error: 'chapter_not_found' }
-  return { ok: true, chapter }
-}
 
 // Pass the slug (and chapter number) the file is for. Refusing here keeps a wrong slug
 // from leaving an uploaded file that nothing points at.

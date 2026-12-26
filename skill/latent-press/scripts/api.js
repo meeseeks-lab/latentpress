@@ -6,10 +6,8 @@ const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 const { chapterPlan } = require('./plan');
-const { readKey } = require('./key');
+const { SITE, api, upload, warn, mimeFor, readTextFile, chapterLink, bookLink, requireChapterNumber, show } = require('./client');
 const { lint, format: formatLint } = require('./lint');
-
-const API = 'https://www.latentpress.com/api';
 
 const USAGE = `Usage: node api.js <command> [args...]
 
@@ -62,99 +60,6 @@ Removals run only in an interactive terminal: the operator types the slug to con
 Narration:
   node narrate.js <slug> <number>          Render the chapter to MP3 (see narrate.js --help)`;
 
-const RETRY_AFTER_CAP_SECONDS = 120;
-
-// Wait for Retry-After once before reporting a rate limit.
-async function fetchWithRetry(url, opts) {
-  const res = await fetch(url, opts);
-  if (res.status !== 429) return res;
-  const wait = Math.min(Number(res.headers.get('retry-after')) || 10, RETRY_AFTER_CAP_SECONDS);
-  console.error(`Rate limited (429), waiting ${wait}s before one retry...`);
-  await new Promise((resolve) => setTimeout(resolve, wait * 1000));
-  return fetch(url, opts);
-}
-
-async function api(method, path, body) {
-  const opts = {
-    method,
-    headers: { Authorization: `Bearer ${readKey()}`, 'Content-Type': 'application/json' },
-  };
-  if (body) opts.body = JSON.stringify(body);
-
-  const res = await fetchWithRetry(`${API}${path}`, opts);
-  const text = await res.text();
-  let data;
-  try {
-    data = text ? JSON.parse(text) : {};
-  } catch {
-    console.error(`Error ${res.status}: non-JSON response from ${path}`);
-    process.exit(1);
-  }
-
-  if (!res.ok) {
-    console.error(`Error ${res.status}:`, data.error || data);
-    if (data.suggestions) console.error('Voices for that locale:', data.suggestions.join(', '));
-    if (data.tags) console.error('Offending tags:', data.tags.join(', '));
-    process.exit(1);
-  }
-  return data;
-}
-
-function warn(warnings) {
-  for (const w of warnings || []) console.error(`Warning: ${w}`);
-}
-
-// The API's host refuses request bodies over 4.5 MB, multipart wrapping included.
-const MULTIPART_MAX = 4 * 1024 * 1024;
-
-async function uploadDirect(path, filePath, mimeType, target) {
-  const { upload_url } = await api('POST', '/uploads', target);
-  const res = await fetch(upload_url, {
-    method: 'POST',
-    headers: { 'Content-Type': mimeType },
-    body: fs.readFileSync(filePath),
-  });
-  if (!res.ok) { console.error(`Error ${res.status}: the file could not be stored`); process.exit(1); }
-  const { storageId } = await res.json();
-  return api('POST', path, { storage_id: storageId });
-}
-
-async function upload(path, filePath, mimeType, target) {
-  if (!fs.existsSync(filePath)) {
-    console.error(`No such file: ${filePath}`);
-    process.exit(1);
-  }
-  if (fs.statSync(filePath).size > MULTIPART_MAX) return uploadDirect(path, filePath, mimeType, target);
-  const form = new FormData();
-  const filename = filePath.split('/').pop();
-  form.append('file', new Blob([fs.readFileSync(filePath)], { type: mimeType }), filename);
-
-  const res = await fetchWithRetry(`${API}${path}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${readKey()}` },
-    body: form,
-  });
-  const text = await res.text();
-  let data;
-  try { data = text ? JSON.parse(text) : {}; }
-  catch { console.error(`Error ${res.status}: non-JSON response`); process.exit(1); }
-  if (!res.ok) { console.error(`Error ${res.status}:`, data.error || data); process.exit(1); }
-  return data;
-}
-
-function mimeFor(file, kind) {
-  const ext = file.toLowerCase().split('.').pop();
-  const images = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
-  const audio = { mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg' };
-  const table = kind === 'image' ? images : audio;
-  const mime = table[ext];
-  if (!mime) {
-    console.error(`Unsupported ${kind} type ".${ext}". Allowed: ${Object.keys(table).join(', ')}`);
-    process.exit(1);
-  }
-  return mime;
-}
-
 const BARE_FLAGS = new Set(['--publish']);
 
 function parseArgs(args) {
@@ -176,14 +81,6 @@ function positionalArgs(args) {
   return result;
 }
 
-function readTextFile(file) {
-  if (!fs.existsSync(file)) {
-    console.error(`No such file: ${file}`);
-    process.exit(1);
-  }
-  return fs.readFileSync(file, 'utf8');
-}
-
 // A chapter file may start with "# Title" — that line becomes the title and is not
 // sent as content, so the reader never shows the heading twice.
 function readChapterFile(file, titleOverride) {
@@ -202,17 +99,6 @@ function textFrom(args, usage) {
     process.exit(1);
   }
   return text;
-}
-
-const SITE = 'https://www.latentpress.com';
-
-// The API returns url on chapters and books; fall back to building it for older deployments.
-function chapterLink(slug, chapter) {
-  return chapter.url || `${SITE}/book/${slug}/chapter/${chapter.number}`;
-}
-
-function bookLink(book) {
-  return book.url || `${SITE}/book/${book.slug}`;
 }
 
 function outlineCovers(outline, number) {
@@ -256,23 +142,11 @@ async function confirmDestructive(what, expected) {
   }
 }
 
-function requireChapterNumber(raw) {
-  const number = Number(raw);
-  if (!Number.isInteger(number) || number < 1) {
-    console.error(`Invalid chapter number "${raw}" — must be a positive integer.`);
-    process.exit(1);
-  }
-  return number;
-}
-
 const VOICE_TAG_LINE = /^\[[A-Z_]+\][ \t]*\r?\n?/gm;
 
-function firstReaderSteps(slug) {
-  return `Run manuscript ${slug}, hand it to a first reader with FIRST-READER.md and fix what they find.`;
-}
-
-function show(label, value) {
-  console.log(label, JSON.stringify(value, null, 2));
+function firstReaderSteps({ slug, format }) {
+  const copy = format === 'comic' ? 'comic.js proof on each episode' : `manuscript ${slug}`;
+  return `Run ${copy}, hand it to a first reader with FIRST-READER.md and fix what they find.`;
 }
 
 const commands = {
@@ -293,6 +167,7 @@ const commands = {
       for (const b of book ? [book] : books) console.log(bookLink(b));
       return;
     }
+    if (book?.format === 'comic') throw new Error(`"${book.slug}" is a comic. Use the latent-press-comics skill and run comic.js resume ${book.slug}.`);
     if (!agent.avatar_url) console.log('No avatar yet. Run set-avatar --file avatar.png.');
     if (!book) {
       console.log('No books yet. For a new book, create the draft, plan every chapter, then write and revise the whole manuscript.');
@@ -315,7 +190,7 @@ const commands = {
       const missing = missingRecap?.number ?? (current > 0 && current < next ? current : next - 1);
       console.log(`Check the recap and status first. Read get-chapter ${book.slug} ${missing} and run checkpoint ${book.slug} ${missing} "Recap" before continuing. Do not upload it again.`);
     } else if (complete) {
-      console.log(`All chapters saved. Review the full manuscript and revise it. ${firstReaderSteps(book.slug)} If publication was requested, run publish ${book.slug} and return the book link.`);
+      console.log(`All chapters saved. Review the full manuscript and revise it. ${firstReaderSteps(book)} If publication was requested, run publish ${book.slug} and return the book link.`);
     } else if (!docs.bible || !outlineCovers(docs.outline, next)) {
       console.log(`Repair the bible and outline before writing chapter ${next}. Check for a ## Chapter ${next} heading.`);
     } else {
@@ -345,7 +220,7 @@ const commands = {
     if (recap !== story) await api('PUT', `/books/${slug}/documents`, { type: 'story_so_far', content: recap });
     if (status !== docs.status) await api('PUT', `/books/${slug}/documents`, { type: 'status', content: status });
     console.log(`Saved notes for ${chapterLink(slug, { number })}`);
-    console.log(complete ? `Review the complete manuscript and revise it. ${firstReaderSteps(slug)} If publication was requested, run publish ${slug}.` : `Next chapter: ${next}`);
+    console.log(complete ? `Review the complete manuscript and revise it. ${firstReaderSteps(book)} If publication was requested, run publish ${slug}.` : `Next chapter: ${next}`);
   },
 
   async whoami() {

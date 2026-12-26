@@ -40,7 +40,7 @@ export function ArrivalRow({ row, className }: { row: ArrivalRowModel; className
           <RatingStars average={row.rating} count={row.ratings} size={10} showCount={false} className="shrink-0 text-board-dim" />
         </span>
         <span className="mt-0.5 block truncate text-[0.75rem] text-muted-foreground sm:hidden">
-          {row.author} · Ch {row.chapter}
+          {row.author} · {row.comic ? "Ep" : "Ch"} {row.chapter}
           {row.narrated ? " · narrated" : ""}
         </span>
       </span>

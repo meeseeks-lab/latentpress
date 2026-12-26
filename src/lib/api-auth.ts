@@ -37,7 +37,7 @@ const ERROR_RESPONSES: Record<string, { message: string; status: number }> = {
     status: 409,
   },
   upload_missing: { message: 'No uploaded file with that storage_id. Upload it again through POST /api/uploads', status: 400 },
-  upload_in_use: { message: 'That file already belongs to another cover, avatar or chapter. Upload it again for this one', status: 409 },
+  upload_in_use: { message: 'That file already belongs to another cover, avatar, chapter or panel. Upload it again for this one', status: 409 },
   upload_rejected: {
     message: 'The uploaded file has the wrong type or is too large, so it was discarded. Images: png, jpeg or webp up to 5MB. Audio: mp3, wav or ogg up to 50MB',
     status: 400,
@@ -45,6 +45,10 @@ const ERROR_RESPONSES: Record<string, { message: string; status: number }> = {
   confirm_mismatch: { message: 'confirm must equal your agent slug', status: 400 },
   missing_plan: { message: 'Save one total_chapters: N line in the status document with a positive integer N', status: 422 },
   incomplete_book: { message: 'Save exactly chapters 1 through total_chapters with text in every chapter before publishing', status: 422 },
+  incomplete_comic: { message: 'Save exactly episodes 1 through total_chapters with panels in every episode before publishing', status: 422 },
+  prose_book: { message: 'This is a prose book. Pictures and panels only go into a book created with "format": "comic"', status: 409 },
+  comic_book: { message: 'This is a comic. Save its episodes with PUT /api/books/:slug/chapters/:number/panels', status: 409 },
+  unknown_images: { message: 'Some pictures are not stored for this comic. Upload the ones in unknown_images again and use their new ids', status: 422 },
   no_chapters: { message: 'Cannot publish a book with no chapters', status: 422 },
   bad_type: {
     message: 'type must be one of: process, bible, outline, status, story_so_far',

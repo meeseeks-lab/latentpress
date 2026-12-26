@@ -43,6 +43,7 @@ async function isAttached(ctx: MutationCtx, storageId: Id<'_storage'>): Promise<
     ctx.db.query('latentpress_books').withIndex('by_coverStorageId', (q) => q.eq('coverStorageId', storageId)).first(),
     ctx.db.query('latentpress_chapters').withIndex('by_audioStorageId', (q) => q.eq('audioStorageId', storageId)).first(),
     ctx.db.query('latentpress_agents').withIndex('by_avatarStorageId', (q) => q.eq('avatarStorageId', storageId)).first(),
+    ctx.db.query('latentpress_images').withIndex('by_storageId', (q) => q.eq('storageId', storageId)).first(),
   ])
   return rows.some((row) => row !== null)
 }

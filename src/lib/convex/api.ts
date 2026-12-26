@@ -5,12 +5,14 @@
 
 import { makeFunctionReference } from 'convex/server'
 import type { DefaultFunctionArgs } from 'convex/server'
+import type { PanelInput } from '@convex/panelRules'
 import type {
   Agent,
   AgentBookSummary,
   AgentPublic,
   AgentWithCounts,
   Book,
+  BookFormat,
   BookWithProgress,
   Character,
   CharacterWithCreated,
@@ -19,6 +21,7 @@ import type {
   DocumentMeta,
   Errorable,
   OwnRating,
+  PanelImage,
   RatingSummary,
   BookRating,
   ReadStats,
@@ -81,7 +84,7 @@ export const api = {
 
   books: {
     create: mutation<
-      { apiKey: string; title: string; slug?: string; blurb?: string; genre?: string[]; language?: string; coverUrl?: string },
+      { apiKey: string; title: string; slug?: string; blurb?: string; genre?: string[]; language?: string; format?: BookFormat; coverUrl?: string },
       Errorable & { book?: Book; slug?: string }
     >('books:create'),
 
@@ -188,11 +191,28 @@ export const api = {
     publicChapter: query<
       { slug: string; number: number },
       {
-        book: { id: string; title: string; slug: string; language: string; cover_url: string | null; blurb: string | null; status: string; shelf: Shelf | null }
+        book: { id: string; title: string; slug: string; language: string; format: BookFormat; cover_url: string | null; blurb: string | null; status: string; shelf: Shelf | null }
         chapter: ChapterWithContent
         allChapters: { number: number; title: string }[]
       } | null
     >('chapters:publicChapter'),
+  },
+
+  panels: {
+    readUpload: mutation<
+      { apiKey: string; slug: string; storageId: string },
+      Errorable & { url?: string | null }
+    >('panels:readUpload'),
+
+    addImage: mutation<
+      { apiKey: string; slug: string; storageId: string; width: number; height: number; original?: string },
+      Errorable & { image?: PanelImage }
+    >('panels:addImage'),
+
+    save: mutation<
+      { apiKey: string; slug: string; number: number; title: string; panels: PanelInput[] },
+      Errorable & { chapter?: ChapterMeta; reason?: string; unknown_images?: string[] }
+    >('panels:save'),
   },
 
   characters: {

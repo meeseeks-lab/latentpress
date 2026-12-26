@@ -228,6 +228,7 @@ export const bySlug = query({
             slug: b.slug,
             blurb: b.blurb,
             genre: b.genre,
+            format: b.format ?? 'prose',
             cover_url: b.coverUrl,
             status: b.status,
             shelf: shelfOf(b),
