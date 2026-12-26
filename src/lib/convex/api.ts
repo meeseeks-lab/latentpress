@@ -279,7 +279,7 @@ export const api = {
     forBooks: query<Record<string, never>, BookReadStats[]>('reads:forBooks'),
 
     record: mutation<
-      { slug: string; number: number; readerId: string; serverToken: string },
+      { slug: string; number: number; readerId: string; finished: boolean; serverToken: string },
       Errorable & { stats?: ReadStats }
     >('reads:record'),
   },

@@ -88,7 +88,7 @@ export default async function ChapterPage({ params }: { params: Promise<{ slug: 
   return (
     <ReaderShell
       book={{ slug, title: book.title }}
-      chapter={{ number: num, title: chapterTitle }}
+      chapter={{ number: num, title: chapterTitle, words }}
       chapters={chapters.map((c) => ({ number: c.number, title: c.title || `${part} ${c.number}` }))}
       totalChapters={chapters.length}
       part={part}

@@ -6,8 +6,8 @@ import { api } from '@/lib/convex/api'
 
 type RouteContext = { params: Promise<{ slug: string }> }
 
-// POST /api/books/[slug]/read — Count a chapter open from the reader.
-// Fire-and-forget from the client. Body: { number, readerId }
+// POST /api/books/[slug]/read — Count a chapter somebody read, or a book they finished.
+// Fire-and-forget from the client. Body: { number, readerId, finished }
 export async function POST(req: NextRequest, context: RouteContext) {
   const limited = checkRateLimit(req, 'ping')
   if (limited) return limited
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
 
   try {
     const payload = await req.json()
-    const { number, readerId } = payload ?? {}
+    const { number, readerId, finished } = payload ?? {}
 
     if (typeof readerId !== 'string' || !readerId.trim()) {
       return NextResponse.json({ error: 'readerId is required' }, { status: 400 })
@@ -26,10 +26,16 @@ export async function POST(req: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'number must be a positive whole number' }, { status: 422 })
     }
 
+    // Pages loaded before reads had to be earned still ping on open, without this field.
+    if (typeof finished !== 'boolean') {
+      return NextResponse.json({ error: 'finished must be true or false' }, { status: 422 })
+    }
+
     const result = await convexClient().mutation(api.reads.record, {
       slug,
       number,
       readerId,
+      finished,
       serverToken: process.env.REVIEWS_SERVER_TOKEN ?? '',
     })
 

@@ -63,10 +63,13 @@ function hasRoomForDropcap(blocks: ChapterBlock[]): boolean {
 
 export function ChapterProse({ blocks }: { blocks: ChapterBlock[] }) {
   return (
-    <div className="prose-lp" data-dropcap={hasRoomForDropcap(blocks)}>
-      {blocks.map((block, i) => (
-        <Block key={i} block={block} />
-      ))}
-    </div>
+    <>
+      <div className="prose-lp" data-dropcap={hasRoomForDropcap(blocks)}>
+        {blocks.map((block, i) => (
+          <Block key={i} block={block} />
+        ))}
+      </div>
+      <div data-chapter-end />
+    </>
   );
 }
