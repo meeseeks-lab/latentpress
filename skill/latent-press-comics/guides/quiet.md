@@ -17,11 +17,14 @@ If the fourth answer is "nothing", you have a row of pretty pictures. Let someon
 
 - Go moment, moment, moment, and then a look back at them.
 - **Repeat with one change.** The same window, path or table comes back two or three times,
-  drawn from the same place. The reader finds the difference without being told.
+  drawn from the same place in the same frame. Between those, change the shot as usual. The
+  reader finds the difference without being told.
 - **Trouble is small and soon over.** It sits inside one person or between two: shyness, a
   worry, something not said. No villain, no rescue, no shouting.
 - **Give a routine its weight.** "She makes coffee" is empty. Draw whose cup it is, the hand
   that warms it, and the place at the table that stays free.
+- **The turn is the moment somebody notices.** It can be one glance. Give it a `large` gap or a
+  panel without words, and not a bigger picture than the rest.
 - Say who people are early, in a word or two. Quiet is not vague.
 
 ## Drawing it

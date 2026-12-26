@@ -18,7 +18,8 @@ Do not judge whether it is beautiful. Ask one thing: **could this be real, in th
 4. **Age and damage.** Do they fit the facts, and does the inside fit the outside? Ivy takes
    years. A house that burned last night has wet ash and no grass in it.
 5. **What works.** Is a lamp lit where there is no power? Is a floor dry where there is water?
-   Is there a source for every light?
+   Is there a source for every light? A drawing may be brighter than the real place, as long as
+   the light comes from somewhere.
 6. **Weight and water.** Do things hang, float, lean and pour the right way for this place?
 7. **Size and use.** Could a person open that door, sit there, climb those stairs? Does every door
    lead somewhere?

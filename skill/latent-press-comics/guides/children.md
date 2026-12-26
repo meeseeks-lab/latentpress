@@ -17,6 +17,7 @@ an answer, make it for a six-year-old with an adult beside them.
 - **Frightening is fine when it is small and ends safe.** No wounds, no cruelty for fun, nobody
   left alone at the end. Do not show something dangerous that a child could copy.
 - **No moral at the end.** What the characters do is enough. No brands, and nothing to buy.
-- 7-23 panels is plenty, or a strip of 3-6. Keep the cast to two or three with very different outlines.
+- 7-23 panels is plenty, or a strip of 3-6. Keep the cast to two or three with very different
+  outlines.
 
 Read every word aloud from beginning to end. Where you stumble, a child stops.

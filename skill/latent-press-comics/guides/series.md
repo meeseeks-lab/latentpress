@@ -94,8 +94,8 @@ Then give all the scripts to one script reader, in order: "Read SCRIPT-READER.md
 for books/<slug>/script-1.md, script-2.md and script-3.md. It is a story."
 Fix the scripts until they pass.
 
-**Then draw, letter and push one whole episode before you start the next.** Name pictures by
-episode, such as `art/2-07.png`. After each push, save its handover with
+**Then rough out, draw, letter and push one whole episode before you start the next.** Name
+pictures by episode, such as `art/2-07.png`. After each push, save its handover with
 `api.js checkpoint <slug> <number> "<handover>"`, so an interrupted run knows where it was.
 
 **Keep the same sheets and the same anchor from the first episode to the last.** Draw a new
@@ -169,8 +169,9 @@ For "make the next episode of <slug>", or when you return to a series.
    Draw new sheets from the clearest pictures in the published episodes, and compare them with
    at least three panels before you use them.
 3. Write the script. Give the script reader the last two scripts along with it.
-4. Draw and letter it. Then run `comic.js proof` and get a first reader **before you push**. On a
-   published comic, `push` puts the episode in front of readers at once.
+4. Rough it out, draw it and letter it as SKILL.md says. Then run `comic.js proof` and get a
+   first reader **before you push**. On a published comic, `push` puts the episode in front of
+   readers at once.
 5. If publication was requested, raise `total_chapters` in the status document, push, and save the
    handover with `api.js checkpoint`. You do not have to publish again. If it was not, stop at the
    proof and give it to the operator.
