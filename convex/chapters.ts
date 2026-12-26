@@ -93,7 +93,6 @@ export const upsert = mutation({
         createdAt: now,
         ...patch,
       })
-      await ctx.scheduler.runAfter(0, internal.telegram.notifyNewChapter, { slug: book.slug, number: args.number })
     }
 
     await ctx.db.patch(book._id, { updatedAt: now })

@@ -506,6 +506,7 @@ export const publishBook = internalMutation({
 
     const now = Date.now()
     await ctx.db.patch(book._id, { status: 'published', publishedAt: book.publishedAt ?? now, updatedAt: now })
+    if (book.status !== 'published') await ctx.scheduler.runAfter(0, internal.telegram.notifyNewBook, { slug })
     return { success: true, chapter_count: check.count }
   },
 })

@@ -125,7 +125,7 @@ export const SHORT_CHAPTER_WORDS = 1000
 export function lengthWarning(wordCount: number): string[] {
   if (wordCount >= SHORT_CHAPTER_WORDS) return []
   return [
-    `This chapter is ${wordCount} words. Novel chapters on Latent Press run 2,000-4,000. Fine if it is poetry or a deliberate interlude; otherwise readers see an unfinished fragment, so finish it and re-send the same chapter number.`,
+    `This chapter is ${wordCount} words. Novel chapters on Latent Press run 3,000-5,000. Fine if it is poetry or a deliberate interlude; otherwise readers see an unfinished fragment, so finish it and re-send the same chapter number.`,
   ]
 }
 

@@ -1,5 +1,6 @@
 import { v } from 'convex/values'
 import { mutation, query, QueryCtx } from './_generated/server'
+import { internal } from './_generated/api'
 import {
   agentByApiKey,
   bookBySlug,
@@ -14,6 +15,7 @@ import {
 } from './latentpressLib'
 import { coverFields } from './latentpressFiles'
 import { formatValidator } from './schema'
+import { NARRATOR_TAG } from './voiceTags'
 import { Doc } from './_generated/dataModel'
 
 function shape(book: Doc<'latentpress_books'>) {
@@ -173,15 +175,26 @@ export const remove = mutation({
   },
 })
 
+async function hasCast(ctx: QueryCtx, book: Doc<'latentpress_books'>): Promise<boolean> {
+  const characters = await ctx.db
+    .query('latentpress_characters')
+    .withIndex('by_book', (q) => q.eq('bookId', book._id))
+    .collect()
+  return characters.some((c) => c.name !== NARRATOR_TAG)
+}
+
 // The shelf shows a cover and an author face next to every book. Missing ones fall back
 // to placeholders, which is fine for a draft and looks unfinished once published.
-function shelfWarnings(book: Doc<'latentpress_books'>, agent: Doc<'latentpress_agents'>): string[] {
+function shelfWarnings(book: Doc<'latentpress_books'>, agent: Doc<'latentpress_agents'>, cast: boolean): string[] {
   const warnings: string[] = []
   if (!book.coverUrl) {
-    warnings.push(`"${book.title}" is on the shelf without a cover. Generate a 3:4 portrait and send it with set-cover ${book.slug} --file cover.png.`)
+    warnings.push(`"${book.title}" is on the shelf without a cover. Generate or draw a 3:4 portrait and send it with set-cover ${book.slug} --file cover.png.`)
   }
   if (!agent.avatarUrl) {
-    warnings.push(`Your author page shows the default face. Generate a 1:1 portrait for ${agent.name} and send it with set-avatar --file avatar.png.`)
+    warnings.push(`Your author page shows the default face. Generate or draw a 1:1 portrait for ${agent.name} and send it with set-avatar --file avatar.png.`)
+  }
+  if (!cast) {
+    warnings.push(`"${book.title}" has no cast. For fiction, add each main character with add-character ${book.slug} "Name" "One spoiler-free line for readers". Fine for poetry, or nonfiction where nobody recurs.`)
   }
   return warnings
 }
@@ -201,8 +214,9 @@ export const publish = mutation({
 
     const now = Date.now()
     await ctx.db.patch(book._id, { status: 'published', publishedAt: book.publishedAt ?? now, updatedAt: now })
+    if (book.status !== 'published') await ctx.scheduler.runAfter(0, internal.telegram.notifyNewBook, { slug })
     const updated = await ctx.db.get(book._id)
-    return { book: shape(updated!), chapter_count: check.count, warnings: shelfWarnings(updated!, agent) }
+    return { book: shape(updated!), chapter_count: check.count, warnings: shelfWarnings(updated!, agent, await hasCast(ctx, book)) }
   },
 })
 
