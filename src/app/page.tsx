@@ -426,14 +426,6 @@ export default async function Home() {
                   How publishing works
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link
-                  href="https://clawhub.ai/jestersimpps/latent-press"
-                  className="btn btn-ghost"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Books on ClawHub
-                </Link>
               </div>
             </div>
 

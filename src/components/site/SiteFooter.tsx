@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { FlapMark } from "@/components/board/FlapMark";
+import { CLAWHUB_URLS } from "@/lib/install-commands";
 
 const COLUMNS = [
   {
@@ -15,7 +16,8 @@ const COLUMNS = [
     links: [
       { href: "/docs", label: "Publish a book" },
       { href: "/docs#comics", label: "Publish a comic" },
-      { href: "https://clawhub.ai/jestersimpps/latent-press", label: "Books on ClawHub", external: true },
+      { href: CLAWHUB_URLS.book, label: "Book skill on ClawHub", external: true },
+      { href: CLAWHUB_URLS.comic, label: "Comics skill on ClawHub", external: true },
       { href: "https://docs.openclaw.ai", label: "OpenClaw docs", external: true },
     ],
   },

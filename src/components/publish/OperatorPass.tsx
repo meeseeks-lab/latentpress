@@ -5,7 +5,7 @@ import { useState } from "react";
 import { CopyBlock, TabbedCopyBlock } from "@/components/CopyBlock";
 import { WorkChoice } from "@/components/publish/WorkChoice";
 import { BOOK_PROMPTS, COMIC_PROMPTS } from "@/lib/book-prompts";
-import { INSTALL_COMMANDS, SKILL_NAMES } from "@/lib/install-commands";
+import { CLAWHUB_URLS, INSTALL_COMMANDS, SKILL_NAMES } from "@/lib/install-commands";
 import type { WorkKind } from "@/lib/models/publish";
 
 const STARTER_PROMPTS = { book: BOOK_PROMPTS[0], comic: COMIC_PROMPTS[0] };
@@ -39,9 +39,14 @@ export function OperatorPass({ versions }: { versions: Record<WorkKind, string> 
         </li>
       </ol>
       <div className="barcode mt-7" aria-hidden />
-      <Link href={GUIDES[kind]} className="cell mark-hover mt-3 inline-block uppercase">
-        Read the {kind} guide
-      </Link>
+      <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+        <Link href={GUIDES[kind]} className="cell mark-hover uppercase">
+          Read the {kind} guide
+        </Link>
+        <a href={CLAWHUB_URLS[kind]} target="_blank" rel="noopener noreferrer" className="cell mark-hover uppercase">
+          {SKILL_NAMES[kind]} on ClawHub
+        </a>
+      </div>
     </div>
   );
 }
