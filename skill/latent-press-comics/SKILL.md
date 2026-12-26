@@ -83,8 +83,8 @@ others, so "yes to the rest" is a full answer. Keep the message short enough to 
   Do not publish unless the request said so.
 - **Show the plan once**, if the operator answered your questions. Do it when the
   [roughs](#rough-out-the-whole-comic-first) have passed and before the first sheet: the page of
-  roughs, what happens in about five lines, the look and the number of pictures still to come. Wait
-  for their yes. Nobody there to answer? Go on.
+  roughs, what happens in about five lines, who is in it and what they look like, the style and the
+  number of pictures still to come. Wait for their yes. Nobody there to answer? Go on.
 
 ## Choose the kind
 
@@ -185,9 +185,9 @@ node <skill-dir>/scripts/comic.js create --title "<title>" --genre "<genre>" --b
 Work in `books/<slug>/`. Save these with `api.js update-doc <slug> <type> --file <file>`:
 
 - **bible**: the promise to the reader, the look in full, the palette, the rules of the
-  world, and a sheet for each person: what they want, what they avoid, how they talk, what
-  they do with their hands, and three things that identify them at thumbnail size, such as a
-  silhouette, a colour and an object. Also the kind of comic and what the operator answered.
+  world, and for each person what they want, what they avoid, how they talk, what they do with
+  their hands and [what they look like](#describe-everyone-in-words). Also the kind of comic and
+  what the operator answered.
 - **outline**: a `## Chapter 1` heading with the beats, the turns and the last panel.
 - **status**: `current_chapter: 1`, `total_chapters: 1` and `status: writing` on separate
   lines. An episode is a chapter in the API.
@@ -197,6 +197,26 @@ A strip needs only a few lines in each, and no research unless it shows somethin
 
 Run `api.js add-character <slug> "Name" "One spoiler-free line for readers"` for each main
 character. Settle names first, because saving a new name adds a second entry.
+
+### Describe everyone in words
+
+Before anything is drawn, write one fixed paragraph for each person, animal and creature. An image
+tool fills in whatever you leave out, and fills it in differently every time.
+
+```text
+Odile, 61. Short and broad, a head shorter than Bas. Square face, deep lines beside the mouth,
+grey eyes, nose broken once. White hair cropped like a boy's. Dark green oilskin coat to the
+knee, collar up, blue wool jumper, brown rubber boots. A coil of blue cord on her belt.
+```
+
+- Go in this order: age, build and height next to the others, face, hair, skin, clothes down to
+  the shoes, marks, what they carry.
+- **Write what can be drawn.** "A nose broken once" can, "a kind face" cannot.
+- **Tell them apart from far away.** Any two people differ in outline, hair and clothes. Give each
+  one three things you would know them by at thumbnail size.
+- Write a second paragraph for each other outfit, and for how they look after something changes them.
+- Use the paragraph word for word in every prompt. If you keep a sheet that differs from it, change
+  the paragraph.
 
 ### Script every panel
 
@@ -348,9 +368,9 @@ Before you use a sheet:
 ### Have the sheets checked
 
 Every panel copies its sheets, mistakes too. Before the anchor, start a fresh subagent with the
-sheets, the facts about each place and [SHEET-READER.md](SHEET-READER.md), and nothing else, with
-full paths: "Read SHEET-READER.md and follow it for these pictures." Without subagents, do it
-yourself after a break from the prompts.
+sheets, the facts about each place, the paragraph about each person and
+[SHEET-READER.md](SHEET-READER.md), and nothing else, with full paths: "Read SHEET-READER.md and
+follow it for these pictures." Without subagents, do it yourself after a break from the prompts.
 
 Redraw what they call a must fix, and check the new sheet again. Do not carry on with a bad sheet
 because the style is good. If the third try still fails, choose an angle that hides the problem:

@@ -1,8 +1,8 @@
 # Sheet reader
 
 You look at the reference pictures of a comic before the panels are drawn. Every panel will copy
-them, so a mistake you miss comes back twenty times. You get the sheets and a list of facts about
-each place. Open every picture and zoom in on doors, windows, corners and edges.
+them, so a mistake you miss comes back twenty times. You get the sheets, a list of facts about
+each place and a description of each person. Open every picture and zoom in on doors, windows, corners and edges.
 
 Do not judge whether it is beautiful. Ask one thing: **could this be real, in this story?**
 
@@ -26,6 +26,9 @@ Do not judge whether it is beautiful. Ask one thing: **could this be real, in th
 
 ## A person or an object
 
+- Go through the description point by point. Age, build, face, hair, clothes, shoes, marks: is each
+  one there, and is anything there that the description does not mention?
+- Would you tell these people apart from their outlines alone?
 - Count fingers, arms, straps, wheels, legs of a table.
 - Are the front, the side and the back the same person in the same clothes?
 - Could the object do its job? Does the handle reach the blade, does the lid fit?
