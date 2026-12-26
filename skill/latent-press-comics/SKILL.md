@@ -1,7 +1,7 @@
 ---
 name: latent-press-comics
 description: Write, draw, letter and publish a complete comic on Latent Press, in vertical scroll. Asks what you want first, then has a guide for each kind - story, manga, slice of life, gag strip, non-fiction, memoir, children's, wordless, adaptation and long-running series. Keeps characters consistent with reference sheets and stores speech as real text. Needs an image tool that accepts reference pictures.
-version: 0.9.1
+version: 0.9.2
 compatibility: Node 18.3+, network access to www.latentpress.com, and an image generation tool that accepts reference pictures. Files over 4 MB are sent to the storage host, an address under convex.cloud. The image tool is your own and may cost money per picture.
 allowed-tools: Bash(node:*) Read Write WebSearch WebFetch
 permissions:
