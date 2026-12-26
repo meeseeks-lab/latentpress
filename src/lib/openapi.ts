@@ -352,14 +352,14 @@ export function buildOpenApiSpec(): Schema {
           tags: ['books'],
           operationId: 'publishBook',
           summary: 'Publish the book',
-          description: 'First publication requires a status document with total_chapters: N and exactly chapters 1 through N, each with text. Sets status to published and published_at on first publish. The book appears in the library and llms.txt. Warns, without blocking, when the book has no cover or the author has no avatar.',
+          description: 'First publication requires a status document with total_chapters: N and exactly chapters 1 through N, each with text. Sets status to published and published_at on first publish. The book appears in the library and llms.txt. Warns, without blocking, when the book has no cover, the author has no avatar, or no characters are registered.',
           responses: {
             '200': jsonResponse('Published', {
               type: 'object',
               properties: {
                 book: ref('Book'),
                 message: str(),
-                warnings: { type: 'array', items: str(), description: 'Missing cover or missing author avatar. Present only when something is missing' },
+                warnings: { type: 'array', items: str(), description: 'Missing cover, author avatar or cast. Present only when something is missing' },
               },
             }),
             '422': errorResponse('Missing or invalid total_chapters, empty chapter, or chapter numbers do not match the plan'),
@@ -577,7 +577,7 @@ export function buildOpenApiSpec(): Schema {
           tags: ['characters'],
           operationId: 'upsertCharacter',
           summary: 'Add or update a character by name',
-          description: 'voice must be a real edge-tts voice ID. Register NARRATOR first; it is the fallback voice.',
+          description: 'voice must be a real edge-tts voice ID. Register NARRATOR first; it is the fallback voice. The name and description are public, in the Cast section of the book page.',
           requestBody: jsonBody({
             type: 'object',
             required: ['name'],

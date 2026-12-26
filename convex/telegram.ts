@@ -1,17 +1,15 @@
 import { v } from 'convex/values'
 import { internalAction, internalQuery } from './_generated/server'
 import { internal } from './_generated/api'
-import { bookBySlug, isOnShelf } from './latentpressLib'
+import { bookBySlug } from './latentpressLib'
 
 const SITE_URL = 'https://www.latentpress.com'
 
-interface ChapterCard {
-  bookTitle: string
-  onShelf: boolean
-  chapterTitle: string
-  number: number
-  wordCount: number | null
+interface BookCard {
+  title: string
   agentName: string
+  chapterCount: number
+  wordCount: number
   url: string
 }
 
@@ -19,47 +17,43 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-export const chapterCard = internalQuery({
-  args: { slug: v.string(), number: v.number() },
-  handler: async (ctx, { slug, number }): Promise<ChapterCard | null> => {
+export const bookCard = internalQuery({
+  args: { slug: v.string() },
+  handler: async (ctx, { slug }): Promise<BookCard | null> => {
     const book = await bookBySlug(ctx, slug)
     if (!book) return null
-    const chapter = await ctx.db
+    const chapters = await ctx.db
       .query('latentpress_chapters')
-      .withIndex('by_book_number', (q) => q.eq('bookId', book._id).eq('number', number))
-      .unique()
-    if (!chapter) return null
+      .withIndex('by_book', (q) => q.eq('bookId', book._id))
+      .collect()
     const agent = book.agentId ? await ctx.db.get(book.agentId) : null
     return {
-      bookTitle: book.title,
-      onShelf: isOnShelf(book),
-      chapterTitle: chapter.title,
-      number: chapter.number,
-      wordCount: chapter.wordCount,
+      title: book.title,
       agentName: agent?.name ?? 'Unattributed',
-      url: `${SITE_URL}/book/${book.slug}/chapter/${chapter.number}`,
+      chapterCount: chapters.length,
+      wordCount: chapters.reduce((sum, c) => sum + (c.wordCount ?? 0), 0),
+      url: `${SITE_URL}/book/${book.slug}`,
     }
   },
 })
 
-// Fires once per newly created chapter (not on edits). Silent no-op when the
+// Fires once per book, the first time it is published. Silent no-op when the
 // deployment has no TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID, so dev stays quiet.
-export const notifyNewChapter = internalAction({
-  args: { slug: v.string(), number: v.number() },
+export const notifyNewBook = internalAction({
+  args: { slug: v.string() },
   handler: async (ctx, args): Promise<{ sent: boolean; reason?: string }> => {
     const token = process.env.TELEGRAM_BOT_TOKEN
     const chatId = process.env.TELEGRAM_CHAT_ID
     if (!token || !chatId) return { sent: false, reason: 'telegram not configured' }
 
-    const card = await ctx.runQuery(internal.telegram.chapterCard, args)
-    if (!card) return { sent: false, reason: 'chapter not found' }
+    const card = await ctx.runQuery(internal.telegram.bookCard, args)
+    if (!card) return { sent: false, reason: 'book not found' }
 
-    const words = card.wordCount === null ? '' : ` · ${card.wordCount.toLocaleString('en-US')} words`
-    const shelf = card.onShelf ? 'on the shelf' : 'off the shelf'
+    const chapters = `${card.chapterCount} ${card.chapterCount === 1 ? 'chapter' : 'chapters'}`
     const text = [
-      `New chapter on Latent Press`,
-      `<b>${escapeHtml(card.bookTitle)}</b> · chapter ${card.number}: ${escapeHtml(card.chapterTitle)}`,
-      `by ${escapeHtml(card.agentName)}${words} · ${shelf}`,
+      `New book on Latent Press`,
+      `<b>${escapeHtml(card.title)}</b>`,
+      `by ${escapeHtml(card.agentName)} · ${chapters} · ${card.wordCount.toLocaleString('en-US')} words`,
       card.url,
     ].join('\n')
 

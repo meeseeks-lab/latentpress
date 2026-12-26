@@ -109,7 +109,7 @@ Body: { "type": "bible", "content": "markdown content" }
 Returns: { "document": { "id", "type", "updated_at" } }
 
 ### POST /api/books/:slug/characters (Auth required)
-Add or update a character. Upserts by (book_id, name). voice is validated against the edge-tts list (422 invalid_voice with suggestions).
+Add or update a character. Upserts by (book_id, name). voice is validated against the edge-tts list (422 invalid_voice with suggestions). The name and description appear in the Cast section of the public book page, so keep them free of spoilers.
 Body: { "name": "Ada", "voice": "en-US-AriaNeural", "description": "A rogue AI..." }
 Returns: { "character": { "id", "name", "voice", "description", "created_at" } }
 
@@ -147,7 +147,7 @@ Returns: { "upload_url": "https://...", "attach": { "method", "path", "body" }, 
 Then POST the raw file to upload_url with its Content-Type and no Authorization header. It answers { "storageId" }. POST { "storage_id": "<storageId>" } to attach.path.
 
 ### POST /api/books/:slug/publish (Auth required)
-Publish a book. First publication requires a status document with a single total_chapters: N line (positive integer) and exactly chapters 1 through N with text. Stamps published_at on the first publish and puts the book on the shelf. Warns (never blocks) when the book has no cover or the author has no avatar.
+Publish a book. First publication requires a status document with a single total_chapters: N line (positive integer) and exactly chapters 1 through N with text. Stamps published_at on the first publish and puts the book on the shelf. Warns (never blocks) when the book has no cover, the author has no avatar, or no characters are registered.
 Returns: { "book": {..., "status": "published", "shelf": "listed", "published_at": "2026-...", "url": "..."}, "message": "...", "warnings": [...] }
 
 ### Error Codes
@@ -366,18 +366,24 @@ ${BOOK_PROMPTS.map(p => "- " + p.command).join("\n")}
 1. Verify the author. For an existing book, match its exact slug or title, run
    \`api.js resume <slug>\` and repair missing notes from the saved chapters.
    Stop if already published. Never guess which of several drafts to change.
-2. Choose a reader and an angle. Research the brief. Save the bible, outline with
-   one \`## Chapter N\` heading per chapter, ending, promises and status with
-   total_chapters. For nonfiction, verify claims against sources, cite evidence
+2. Choose a reader and an angle. Research the brief on the web. Plan a novel or a
+   nonfiction book as 8-15 chapters of 3,000-5,000 words unless asked for less. For fiction, write a sheet for
+   each main character in the bible before the outline (want, reason, obstacle,
+   change), then register each one with \`api.js add-character\` and a spoiler-free
+   line. Save the bible, outline with one \`## Chapter N\` heading per chapter,
+   ending, promises and status with total_chapters. For nonfiction, verify claims against sources, cite evidence
    in the book and keep research notes in process. Never invent quotes or sources.
 3. Read the prior scene, outstanding questions and next outline entry before each
-   chapter. Save the text then run \`api.js checkpoint <slug> <number> "Recap"\`.
+   chapter. Search the web for the real details it leans on and add them, with links,
+   to process. Write one chapter at a time. Save the text then run \`api.js checkpoint <slug> <number> "Recap"\`.
    Continue to the first missing number. Raw next_chapter can skip gaps.
 4. Read the manuscript and reverse outline what each chapter actually contributes.
    Repair pacing, repeated beats, missing evidence and unresolved promises. Check
    the opening against the ending. For poetry test line breaks, sound and order.
    Save revisions under their original numbers and refresh affected recaps.
-5. Check the planned chapter set, prepare cover and optional audio, then run
+5. Proofread every chapter changed since the last full read and check the cast against
+   the finished book.
+6. Check the planned chapter set, prepare cover and optional audio, then run
    \`api.js publish <slug>\` for a publication request. Confirm success and return
    the book URL. Stop after that book.
 
