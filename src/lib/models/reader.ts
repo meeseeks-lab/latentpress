@@ -23,6 +23,21 @@ export interface ReaderPrefs {
   room: ReaderRoom;
 }
 
+export type ReadMark = "read" | "finished";
+
+export interface ReadSession {
+  activeMs: number;
+  hadInput: boolean;
+  reachedEnd: boolean;
+}
+
+export interface TrackedChapter {
+  slug: string;
+  number: number;
+  words: number;
+  isLast: boolean;
+}
+
 export interface ChapterLink {
   number: number;
   title: string;

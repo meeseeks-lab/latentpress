@@ -57,10 +57,13 @@ function Panel({ panel, index }: { panel: ComicPanel; index: number }) {
 
 export function ComicStrip({ panels }: { panels: ComicPanel[] }) {
   return (
-    <div className="comic-strip">
-      {panels.map((panel, i) => (
-        <Panel key={i} panel={panel} index={i} />
-      ))}
-    </div>
+    <>
+      <div className="comic-strip">
+        {panels.map((panel, i) => (
+          <Panel key={i} panel={panel} index={i} />
+        ))}
+      </div>
+      <div data-chapter-end />
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import type { ReadingPosition, ReaderPrefs } from "@/lib/models/reader";
+import type { ReadingPosition, ReaderPrefs, ReadMark } from "@/lib/models/reader";
 
 const RECENT_KEY = "lp:recent";
 const PREFS_KEY = "lp:reader-prefs";
@@ -68,10 +68,10 @@ export function saveBookRating(slug: string, stars: number): void {
   safeWrite(RATINGS_KEY, { ...safeRead<Record<string, number>>(RATINGS_KEY, {}), [slug]: stars });
 }
 
-// Session-scoped memory of which chapter opens were already counted, so
-// navigating back and forth in one sitting does not inflate the tally.
-export function markChapterOpened(slug: string, chapter: number): boolean {
-  const key = `${slug}:${chapter}`;
+// Session-scoped memory of what was already counted, so navigating back and
+// forth in one sitting does not inflate the tally.
+export function markCounted(slug: string, chapter: number, mark: ReadMark): boolean {
+  const key = `${slug}:${chapter}:${mark}`;
   try {
     const raw = window.sessionStorage.getItem(PINGED_KEY);
     const seen = raw ? (JSON.parse(raw) as string[]) : [];

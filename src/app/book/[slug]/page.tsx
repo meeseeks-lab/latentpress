@@ -233,7 +233,7 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
                 )}
                 {reads.opens > 0 && (
                   <div>
-                    <dt className="label">{part} opens</dt>
+                    <dt className="label">{part}s read</dt>
                     <dd className="cell mt-1 text-board-text">{reads.opens.toLocaleString()}</dd>
                   </div>
                 )}

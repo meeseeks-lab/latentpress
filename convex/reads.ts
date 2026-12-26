@@ -43,15 +43,17 @@ export const forBooks = query({
   },
 })
 
-// Counts a chapter open. A reader is one browser id; opening the same chapter
-// again counts as another open but not another reader, and a book is finished
-// once its last chapter has been opened. The client dedupes per session so a
-// re-render does not count twice.
+// Counts a chapter read. A reader is one browser id; reading the same chapter
+// again counts as another open but not another reader. The client decides when a
+// chapter was read and sends a second ping with finished once the reader gets to
+// the end of the last one, so that ping is not another open. It also dedupes per
+// session so a re-render does not count twice.
 export const record = mutation({
   args: {
     slug: v.string(),
     number: v.number(),
     readerId: v.string(),
+    finished: v.optional(v.boolean()),
     serverToken: v.string(),
   },
   handler: async (ctx, args) => {
@@ -82,7 +84,9 @@ export const record = mutation({
     const wasFinished = read?.finished ?? false
     const seen = new Set(read?.chapters ?? [])
     seen.add(args.number)
-    const finished = wasFinished || args.number === last
+    const finishedNow = args.finished === true && args.number === last
+    const finished = wasFinished || finishedNow
+    const alreadyOpened = finishedNow && (read?.chapters.includes(args.number) ?? false)
 
     if (read) {
       await ctx.db.patch(read._id, { chapters: [...seen].sort((a, b) => a - b), finished, lastAt: now })
@@ -99,7 +103,7 @@ export const record = mutation({
 
     const stats = await statsFor(ctx, book._id)
     const next = {
-      opens: (stats?.opens ?? 0) + 1,
+      opens: (stats?.opens ?? 0) + (alreadyOpened ? 0 : 1),
       readers: (stats?.readers ?? 0) + (newReader ? 1 : 0),
       finished: (stats?.finished ?? 0) + (finished && !wasFinished ? 1 : 0),
       updatedAt: now,

@@ -63,6 +63,27 @@ export const backfillChapterCounts = internalMutation({
   },
 })
 
+const RESET_BATCH = 500
+
+// Clears every read count. Reads recorded before 2026-12-26 were mostly crawlers, which
+// counted by loading a page. Reads that arrive while this runs are kept.
+export const resetReadStats = internalMutation({
+  args: { before: v.optional(v.number()) },
+  handler: async (ctx, args): Promise<{ stats: number; reads: number; more: boolean }> => {
+    const before = args.before ?? Date.now()
+    const stats = args.before === undefined ? await ctx.db.query('latentpress_book_stats').collect() : []
+    const reads = await ctx.db
+      .query('latentpress_reads')
+      .withIndex('by_creation_time', (q) => q.lt('_creationTime', before))
+      .take(RESET_BATCH)
+    for (const row of [...stats, ...reads]) await ctx.db.delete(row._id)
+
+    const more = reads.length === RESET_BATCH
+    if (more) await ctx.scheduler.runAfter(0, internal.latentpressAdmin.resetReadStats, { before })
+    return { stats: stats.length, reads: reads.length, more }
+  },
+})
+
 export const deleteBookBySlug = internalMutation({
   args: { slug: v.string() },
   handler: async (ctx, { slug }) => {

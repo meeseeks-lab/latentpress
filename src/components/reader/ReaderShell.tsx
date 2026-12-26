@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ArrowLeft, List, Moon, Sun, Type } from "lucide-react";
 import type { PartName, ProseSize, ReaderPrefs, ReadingPosition, ReadingSpot } from "@/lib/models/reader";
-import { markChapterOpened, readPrefs, readReviewerId, savePosition, savePrefs } from "@/lib/reading-storage";
+import { useReadTracking } from "@/lib/hooks/use-read-tracking";
+import { readPrefs, savePosition, savePrefs } from "@/lib/reading-storage";
 import { readingSpot } from "@/lib/reading-spot";
 import { cn } from "@/lib/utils";
 
 interface ReaderShellProps {
   book: { slug: string; title: string };
-  chapter: { number: number; title: string };
+  chapter: { number: number; title: string; words: number };
   chapters: { number: number; title: string }[];
   totalChapters: number;
   part: PartName;
@@ -36,17 +37,7 @@ export function ReaderShell({ book, chapter, chapters, totalChapters, part, hide
     setPrefs(readPrefs());
   }, []);
 
-  useEffect(() => {
-    if (!markChapterOpened(book.slug, chapter.number)) return;
-    fetch(`/api/books/${book.slug}/read`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ number: chapter.number, readerId: readReviewerId() }),
-      keepalive: true,
-    }).catch(() => {
-      /* a lost ping is a lost ping */
-    });
-  }, [book.slug, chapter.number]);
+  useReadTracking({ slug: book.slug, number: chapter.number, words: chapter.words, isLast: nextHref === null });
 
   useEffect(() => {
     const root = document.documentElement;
